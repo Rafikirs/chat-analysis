@@ -1,0 +1,58 @@
+# Analysis settings. Any missing value falls back to its default.
+
+[api]
+# "aistudio": GEMINI_API_KEY in .env (from a project WITH billing enabled; with a free key Google may use
+#             the data to improve its products: never use one on real conversations)
+# "vertex":   goes through your Google Cloud project (run `gcloud auth application-default login` once)
+provider = "aistudio"
+version = "v1beta"   # API version: preview models (Pro) only exist in "v1beta"
+gcp_project = ""
+region = "global"
+
+[models]
+media = "gemini-3.5-flash-lite"      # photos, voice notes, videos
+reading = "gemini-3.8-flash"         # reading period by period
+portraits = "gemini-3.8-flash"       # portraits and dynamics
+outline = "gemini-3.1-pro-preview"   # report outline (Pro is still a "preview" model at Google)
+writing = "gemini-3.1-pro-preview"   # writing
+
+[thinking]
+# Model "thinking" level (billed as output tokens): "", "minimal", "low", "medium", "high".
+# "" = the model's default.
+media = "low"
+
+# Prices in US dollars per million tokens (https://ai.google.dev/pricing, checked on 2026-12-03).
+# Warning: Gemini Flash prices double on 2027-01-01 (input 1.50, output 7.50).
+[prices."gemini-3.5-flash-lite"]
+input = 0.30
+input_audio = 0.30
+output = 2.50
+
+[prices."gemini-3.8-flash"]
+input = 0.75
+input_audio = 0.75   # audio price not listed separately: to be checked
+output = 3.75
+
+[prices."gemini-3.1-pro-preview"]
+input = 2.00
+input_audio = 2.00
+output = 12.00
+long_threshold = 200000   # above 200,000 tokens in one request, the "long context" price applies
+input_long = 4.00
+output_long = 18.00
+
+[analysis]
+report_language = "fr"         # "fr" or "en": language of the generated report
+date_order = "dmy"             # when a date is ambiguous (e.g. 03/04): "dmy" = day/month, "mdy" = month/day
+session_gap_hours = 6          # silence after which a new exchange is considered to start
+period_tokens_min = 30000      # size of reading periods (~1,200 to 3,600 messages)
+period_tokens_max = 90000
+max_portraits = 8              # in a group, number of most active participants who get a portrait
+media_workers = 4              # media files processed in parallel
+pseudonymize = false           # true: the model only sees "Person A, B…" as authors
+stance = "nuanced"             # "descriptive", "nuanced" or "blunt"
+user_context = ""              # e.g. "Léa and Raph have been a couple since 2022."
+
+[aliases]
+# Merge several names of the same person (unsaved number, renamed contact…)
+# "+33 6 12 34 56 78" = "Léa"

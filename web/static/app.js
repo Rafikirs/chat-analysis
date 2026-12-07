@@ -1,0 +1,179 @@
+// Chat Analysis: small helpers for each page (no framework, no build step).
+
+const STEP_LABELS = {
+  media: "Vocaux, photos et vidéos",
+  metrics: "Calcul des chiffres",
+  reading: "Lecture du fil, période par période",
+  portraits: "Portraits des participants",
+  outline: "Plan du rapport",
+  writing: "Rédaction",
+  report: "Vérification des citations et mise en page",
+};
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { credentials: "same-origin", ...options });
+  let data = {};
+  try { data = await res.json(); } catch (_) { /* empty body */ }
+  if (res.status === 401 && !path.endsWith("/api/access")) {
+    location.href = "/access.html";
+    throw new Error("auth");
+  }
+  if (!res.ok) throw new Error(data.error || "Une erreur est survenue. Réessayez.");
+  return data;
+}
+
+function initTabs() {
+  const tabs = document.querySelectorAll("[role=tab]");
+  tabs.forEach((tab) => tab.addEventListener("click", () => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }));
+  if (/android/i.test(navigator.userAgent)) document.getElementById("tab-android").click();
+}
+
+function initAccess() {
+  const form = document.getElementById("form");
+  const error = document.getElementById("error");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    try {
+      await api("/api/access", { method: "POST", body: new FormData(form) });
+      location.href = "/upload.html";
+    } catch (err) {
+      error.textContent = err.message;
+    }
+  });
+}
+
+function initUpload() {
+  const drop = document.getElementById("drop");
+  const input = document.getElementById("zip");
+  const error = document.getElementById("error");
+  const form = document.getElementById("form");
+  let jobId = null;
+
+  api("/api/me").then((me) => {
+    if (me.remaining !== null && me.remaining !== undefined) {
+      const el = document.getElementById("remaining");
+      el.textContent = `Analyses restantes avec votre code : ${me.remaining}`;
+      el.hidden = false;
+    }
+  }).catch(() => {});
+
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => send(e.dataTransfer.files));
+  input.addEventListener("change", () => send(input.files));
+
+  function send(files) {
+    if (!files.length) return;
+    error.textContent = "";
+    form.hidden = true;
+    const data = new FormData();
+    for (const f of files) data.append("files", f);
+    const sending = document.getElementById("sending");
+    const bar = document.getElementById("sendBar");
+    sending.hidden = false;
+    document.getElementById("sendingText").textContent = "Envoi du fichier…";
+    const xhr = new XMLHttpRequest(); // XHR rather than fetch: it reports upload progress
+    xhr.open("POST", "/api/uploads");
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
+      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Lecture de la conversation…";
+    };
+    xhr.onload = () => {
+      sending.hidden = true;
+      let res = {};
+      try { res = JSON.parse(xhr.responseText); } catch (_) { /* not JSON */ }
+      if (xhr.status === 401) { location.href = "/access.html"; return; }
+      if (xhr.status !== 200) { error.textContent = res.error || "L'envoi a échoué. Réessayez."; return; }
+      jobId = res.id;
+      const s = res.summary;
+      const fmt = (n) => n.toLocaleString("fr-FR");
+      document.getElementById("fileName").textContent = [...files].map((f) => f.name).join(", ");
+      document.getElementById("sMessages").textContent = fmt(s.messages);
+      document.getElementById("sMedia").textContent = fmt(s.media);
+      document.getElementById("sPeople").textContent = s.participants.length;
+      document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
+      form.hidden = false;
+    };
+    xhr.onerror = () => { sending.hidden = true; error.textContent = "L'envoi a échoué. Vérifiez votre connexion."; };
+    xhr.send(data);
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      await api(`/api/analyses/${jobId}/start`, { method: "POST", body: new FormData(form) });
+      location.href = `/analysis.html?id=${encodeURIComponent(jobId)}`;
+    } catch (err) {
+      error.textContent = err.message;
+      button.disabled = false;
+    }
+  });
+}
+
+function initAnalysis() {
+  const id = new URLSearchParams(location.search).get("id");
+  const error = document.getElementById("error");
+  const retry = document.getElementById("retry");
+  if (!id) { location.href = "/upload.html"; return; }
+  const base = `/api/analyses/${encodeURIComponent(id)}`;
+
+  retry.addEventListener("click", async () => {
+    retry.hidden = true;
+    error.textContent = "";
+    await api(`${base}/start`, { method: "POST", body: new FormData() }).catch((e) => { error.textContent = e.message; });
+    poll();
+  });
+
+  function render(job) {
+    const steps = job.steps;
+    const current = job.state === "queued" ? -1 : steps.indexOf(job.step);
+    document.getElementById("prog").innerHTML = "";
+    steps.forEach((step, i) => {
+      const li = document.createElement("li");
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      li.className = i < current ? "done" : i === current ? "now" : "";
+      dot.textContent = i < current ? "✓" : String(i + 1);
+      li.append(dot, document.createTextNode(STEP_LABELS[step] || step));
+      document.getElementById("prog").append(li);
+    });
+    const pct = job.state === "done" ? 100 : Math.max(0, Math.round((current / steps.length) * 100));
+    document.getElementById("bar").style.width = `${pct}%`;
+    const title = document.getElementById("runTitle");
+    if (job.state === "queued") {
+      title.textContent = job.position ? `En attente (${job.position} analyse(s) avant la vôtre)…` : "En attente…";
+    } else if (job.state === "failed") {
+      title.textContent = "L'analyse s'est interrompue";
+      error.textContent = job.error || "";
+      retry.hidden = false;
+    } else {
+      title.textContent = "Analyse en cours…";
+    }
+  }
+
+  async function poll() {
+    let job;
+    try { job = await api(base); } catch (e) { error.textContent = e.message; return; }
+    if (job.state === "done") {
+      document.getElementById("running").hidden = true;
+      document.getElementById("done").hidden = false;
+      document.getElementById("pdf").href = `${base}/report.html?print=1`;
+      document.getElementById("view").href = `${base}/report.html?view=1`;
+      document.getElementById("html").href = `${base}/report.html`;
+      return;
+    }
+    render(job);
+    if (job.state !== "failed") setTimeout(poll, 5000);
+  }
+  poll();
+}

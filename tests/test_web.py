@@ -1,0 +1,60 @@
+"""Website: access code, upload, analysis and download, with the fake model."""
+import importlib
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.factory import build
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("CHAT_ANALYSIS_FAKE_LLM", "1")
+    monkeypatch.setenv("ACCESS_CODES", "alice:good-code,bob:other-code")
+    monkeypatch.setenv("SESSION_SECRET", "test-secret")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    import web.app
+    app_module = importlib.reload(web.app)
+    with TestClient(app_module.app) as c:
+        yield c
+
+
+def test_placeholder_code_is_refused(client):
+    import web.app
+    with pytest.raises(SystemExit):
+        web.app.parse_codes("me:change-me")
+
+
+def test_pages_are_public(client):
+    assert client.get("/").status_code == 200
+    assert client.get("/export.html").status_code == 200
+
+
+def test_analysis_needs_a_code(client):
+    assert client.get("/api/me").status_code == 401
+    r = client.post("/api/access", data={"code": "wrong"})
+    assert r.status_code == 401 and r.json()["error"] == "Ce code n'est pas valide."
+
+
+def test_full_flow(client, tmp_path):
+    assert client.post("/api/access", data={"code": "good-code"}).status_code == 200
+    export = build(tmp_path, n=300)
+    with open(export, "rb") as f:
+        r = client.post("/api/uploads", files={"files": ("chat.zip", f, "application/zip")})
+    assert r.status_code == 200, r.text
+    job_id = r.json()["id"]
+    assert r.json()["summary"]["messages"] > 0
+    assert client.post(f"/api/analyses/{job_id}/start", data={"stance": "blunt"}).status_code == 200
+    for _ in range(100):
+        state = client.get(f"/api/analyses/{job_id}").json()["state"]
+        if state in ("done", "failed"):
+            break
+        time.sleep(0.1)
+    assert state == "done"
+    report = client.get(f"/api/analyses/{job_id}/report.md")
+    assert report.status_code == 200 and "Annexe A" in report.text
+    # another person cannot see this analysis
+    client.cookies.clear()
+    client.post("/api/access", data={"code": "other-code"})
+    assert client.get(f"/api/analyses/{job_id}").status_code == 404

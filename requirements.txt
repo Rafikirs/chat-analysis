@@ -1,0 +1,8 @@
+google-genai>=1.50
+pandas>=2.1
+mutagen>=1.47
+markdown>=3.5
+# website
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
