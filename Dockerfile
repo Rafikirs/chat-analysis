@@ -7,4 +7,5 @@ COPY chat_analysis ./chat_analysis
 COPY web ./web
 COPY config.toml .
 ENV DATA_DIR=/data PORT=8080
-CMD ["sh", "-c", "uvicorn web.app:app --host 0.0.0.0 --port ${PORT}"]
+# Hypercorn speaks HTTP/2 without TLS, which Cloud Run needs for uploads larger than 32 MB.
+CMD ["sh", "-c", "hypercorn web.app:app --bind 0.0.0.0:${PORT}"]

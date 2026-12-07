@@ -145,7 +145,51 @@ Then open http://localhost:8000. To try it without spending anything, set `CHAT_
 
 How it works: the uploaded export is read for free and summarised; the paid analysis starts only when the person clicks "Lancer l'analyse". Analyses run one at a time, in the background. The uploaded conversation is deleted as soon as the report is ready, and the report after `RETENTION_DAYS`. A person only sees their own analyses. After 10 wrong codes in 15 minutes, an address is blocked for 15 minutes.
 
-The `Dockerfile` builds the site for Google Cloud Run. There, pass the secrets as environment variables from Secret Manager, never in the image.
+The `Dockerfile` builds the site for Google Cloud Run: see "Putting the site online" below.
+
+## Putting the site online (Google Cloud Run)
+
+Cloud Run runs the `Dockerfile` and costs close to nothing for a small private site: it scales to zero when nobody uses it, and its monthly free tier covers dozens of analyses. The real cost is Gemini (about $1.50 per analysis of 10,000 messages).
+
+The settings that matter, and why:
+
+| Setting | Why |
+| --- | --- |
+| `--no-cpu-throttling` | The analysis keeps running in the background after the upload request ends |
+| `--max-instances 1` | One analysis at a time; the queue and the usage counters live in one process |
+| `--use-http2` | Without it, Cloud Run refuses uploads larger than 32 MB (a WhatsApp export with media is larger) |
+| Cloud Storage volume on `/data` | Cloud Run's own disk is wiped when the instance stops; uploads and reports must survive |
+| Secret Manager for the 3 secrets | Keys and codes never appear in the image, the repository or the deploy command |
+| `MAX_UPLOAD_MB=300`, `--memory 2Gi` | Uploads are buffered in memory on Cloud Run |
+
+If an instance is stopped while an analysis is running (nobody has the page open), the analysis resumes the next time someone opens the site, without paying twice for finished steps.
+
+Steps, from Google Cloud Shell (the terminal in the Cloud Console, with `gcloud` and `git` already installed). Replace `PROJECT` and `BUCKET` (the bucket name must be unique worldwide):
+
+```bash
+gcloud config set project PROJECT
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com
+gcloud storage buckets create gs://BUCKET --location europe-west1
+
+# the three secrets (type or paste the values; they are not kept in the shell history)
+read -rsp "Gemini key: " V; printf %s "$V" | gcloud secrets create gemini-key --data-file=-
+read -rsp "Access codes (name:code,name2:code2): " V; printf %s "$V" | gcloud secrets create access-codes --data-file=-
+python3 -c "import secrets; print(secrets.token_hex(32), end='')" | gcloud secrets create session-secret --data-file=-
+
+# allow the service to read the secrets and use the bucket
+SA=$(gcloud projects describe PROJECT --format='value(projectNumber)')-compute@developer.gserviceaccount.com
+for S in gemini-key access-codes session-secret; do gcloud secrets add-iam-policy-binding $S --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor; done
+gcloud storage buckets add-iam-policy-binding gs://BUCKET --member=serviceAccount:$SA --role=roles/storage.objectUser
+
+git clone https://github.com/Rafikirs/chat-analysis && cd chat-analysis
+gcloud run deploy chat-analysis --source . --region europe-west1 --allow-unauthenticated \
+  --no-cpu-throttling --max-instances 1 --min-instances 0 --cpu 1 --memory 2Gi --timeout 3600 --use-http2 \
+  --add-volume name=data,type=cloud-storage,bucket=BUCKET --add-volume-mount volume=data,mount-path=/data \
+  --set-secrets GEMINI_API_KEY=gemini-key:latest,ACCESS_CODES=access-codes:latest,SESSION_SECRET=session-secret:latest \
+  --set-env-vars COOKIE_SECURE=1,MAX_UPLOAD_MB=300,MAX_ANALYSES_PER_CODE=3
+```
+
+The last command prints the public address (`https://chat-analysis-….run.app`). To change a code, create a new version of the `access-codes` secret and deploy again. Before opening the site to anyone, set a budget alert (Billing, Budgets & alerts) and a spending cap on the Gemini key (aistudio.google.com/spend).
 
 ## Testing with no key and no cost
 
