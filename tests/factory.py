@@ -7,7 +7,7 @@ from pathlib import Path
 PHRASES = {
     "Léa": ["Tu rentres à quelle heure ?", "Je t'ai attendu une heure hier soir", "Merci pour ce matin, c'était adorable",
             "On peut en parler ce soir ?", "J'ai eu une journée horrible", "Haha t'es bête", "Tu m'écoutes jamais quand je te parle"],
-    "Raph": ["Je finis vers 19h", "Désolé, le boulot m'a retenu", "Avec plaisir 😊", "Oui bien sûr",
+    "Sam": ["Je finis vers 19h", "Désolé, le boulot m'a retenu", "Avec plaisir 😊", "Oui bien sûr",
              "Tu veux qu'on se fasse un resto ?", "Arrête de dramatiser", "Je suis là si tu as besoin"],
 }
 
@@ -21,7 +21,7 @@ def build(folder: Path, n: int = 600, seed: int = 1) -> Path:
         t += timedelta(minutes=random.choice([1, 2, 3, 10, 45, 240, 900]))
         if i in (150, 151):
             t += timedelta(days=9)
-        author = random.choice(["Léa", "Raph"])
+        author = random.choice(["Léa", "Sam"])
         ts = t.strftime("[%d/%m/%Y %H:%M:%S]")
         r = random.random()
         if r < 0.03:

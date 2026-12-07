@@ -3,25 +3,25 @@ from pathlib import Path
 from chat_analysis.whatsapp import merge, read_export
 
 IOS = """[15/03/2024 14:32:18] Léa: Salut ça va ?
-[15/03/2024 14:33:02] Raph Sisso: Oui et toi
+[15/03/2024 14:33:02] Sam Martin: Oui et toi
 sur deux lignes
 ‎[15/03/2024 14:33:45] Léa: ‎<pièce jointe : 00000012-PHOTO-2024-03-15-14-33-45.jpg>
 ‎[15/03/2024 14:34:00] Léa: ‎image absente
-[15/03/2024 14:35:00] Raph Sisso: ‎Ce message a été supprimé.
+[15/03/2024 14:35:00] Sam Martin: ‎Ce message a été supprimé.
 [15/03/2024 14:36:00] Léa: Je t'ai attendu ‎<Ce message a été modifié>
 [15/03/2024 14:37:00] Léa a ajouté Marc
 """
 
 ANDROID = """3/15/24, 2:32 PM - Messages and calls are end-to-end encrypted.
 3/15/24, 2:32 PM - Léa: hello
-3/15/24, 2:40 PM - Raph: PTT-20240315-WA0003.opus (file attached)
-3/15/24, 2:41 PM - Raph: <Media omitted>
-3/15/24, 12:05 AM - Raph: IMG-20240315-WA0004.jpg (file attached)
+3/15/24, 2:40 PM - Sam: PTT-20240315-WA0003.opus (file attached)
+3/15/24, 2:41 PM - Sam: <Media omitted>
+3/15/24, 12:05 AM - Sam: IMG-20240315-WA0004.jpg (file attached)
 nice pic
 """
 
 ANDROID_FR = """15/03/2024 14:32 - Léa: coucou
-15/03/2024 14:40 - Raph: <Médias omis>
+15/03/2024 14:40 - Sam: <Médias omis>
 """
 
 
@@ -35,7 +35,7 @@ def test_iphone_french(tmp_path):
     ms = _read(tmp_path, IOS)
     assert [m.kind for m in ms] == ["text", "text", "photo", "media_missing", "deleted", "text", "system"]
     assert ms[1].text == "Oui et toi\nsur deux lignes"
-    assert ms[1].author == "Raph Sisso"
+    assert ms[1].author == "Sam Martin"
     assert ms[2].file == "00000012-PHOTO-2024-03-15-14-33-45.jpg"
     assert ms[5].edited and ms[5].text == "Je t'ai attendu"
 

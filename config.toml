@@ -51,7 +51,7 @@ max_portraits = 8              # in a group, number of most active participants 
 media_workers = 4              # media files processed in parallel
 pseudonymize = false           # true: the model only sees "Person A, B…" as authors
 stance = "nuanced"             # "descriptive", "nuanced" or "blunt"
-user_context = ""              # e.g. "Léa and Raph have been a couple since 2022."
+user_context = ""              # e.g. "Léa and Sam have been a couple since 2022."
 
 [aliases]
 # Merge several names of the same person (unsaved number, renamed contact…)

@@ -129,7 +129,7 @@ Secrets never go in the code. They are read from environment variables, or from 
 | Variable | Role |
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini key (project with billing enabled) |
-| `ACCESS_CODES` | One code per person: `raph:first-code,gabi:second-code`. The site refuses to start while a code is `change-me` |
+| `ACCESS_CODES` | One code per person: `alice:first-code,bob:second-code`. The site refuses to start while a code is `change-me` |
 | `SESSION_SECRET` | Long random string that signs the session cookie: `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `MAX_ANALYSES_PER_CODE` | Optional limit per code (0 = none) |
 | `MAX_UPLOAD_MB`, `RETENTION_DAYS` | Upload size limit (500) and days before analyses are deleted (7) |

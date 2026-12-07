@@ -15,7 +15,7 @@ def test_quote_check():
 
 
 def test_restore_names():
-    assert restore_names("Person A répond à Person B", {"Léa": "Person A", "Raph": "Person B"}) == "Léa répond à Raph"
+    assert restore_names("Person A répond à Person B", {"Léa": "Person A", "Sam": "Person B"}) == "Léa répond à Sam"
 
 
 def test_clean_raw_from_malformed_json():
