@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Code d'accès · Chat Analysis</title>
+<title>Access code · Chat Analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -17,18 +17,18 @@
 <form class="card stack" style="gap:20px" id="form">
 <span style="width:48px;height:48px;border-radius:24px;background:#E3F0ED;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" stroke="#0F5F59" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#0F5F59" stroke-width="2"/></svg></span>
 <div class="stack" style="gap:8px">
-<h1 style="font-size:30px">Analyse sur invitation</h1>
-<p class="muted" style="font-size:15px">Pour lancer une analyse, entrez le code d'accès personnel qu'on vous a donné.</p>
+<h1 style="font-size:30px">Analysis by invitation</h1>
+<p class="muted" style="font-size:15px">To run an analysis, enter the personal access code you were given.</p>
 </div>
 <div class="stack" style="gap:8px">
-<label class="field" for="code">Code d'accès</label>
+<label class="field" for="code">Access code</label>
 <input id="code" name="code" type="password" autocomplete="current-password" required>
 <p class="error" id="error" role="alert"></p>
 </div>
-<button class="btn block" type="submit">Continuer</button>
-<p class="faint">Pas de code ? Le site est en accès restreint.</p>
+<button class="btn block" type="submit">Continue</button>
+<p class="faint">No code? Access to this site is restricted.</p>
 </form>
-<p style="font-size:14px;text-align:center" class="muted">Vous pouvez déjà préparer votre fichier : <a href="/export.html">comment exporter une conversation WhatsApp</a>.</p>
+<p style="font-size:14px;text-align:center" class="muted">You can already prepare your file: <a href="/export.html">how to export a WhatsApp conversation</a>.</p>
 </main>
 <script src="/app.js"></script>
 <script>initAccess();</script>

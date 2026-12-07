@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Envoyer la conversation · Chat Analysis</title>
+<title>Upload the conversation · Chat Analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -15,48 +15,48 @@
 </header>
 <main class="wrap narrow stack" style="gap:28px;padding-top:32px;padding-bottom:72px">
 <div class="stack" style="gap:10px">
-<h1 style="font-size:clamp(30px,5vw,40px)">Envoyer la conversation</h1>
-<p class="muted" style="font-size:17px">Déposez le fichier .zip exporté depuis WhatsApp. Pas encore de fichier ? <a href="/export.html">Voir comment l'obtenir</a>.</p>
+<h1 style="font-size:clamp(30px,5vw,40px)">Upload the conversation</h1>
+<p class="muted" style="font-size:17px">Drop the .zip file exported from WhatsApp. No file yet? <a href="/export.html">See how to get it</a>.</p>
 <p class="faint" id="remaining" hidden></p>
 </div>
 <label class="drop" id="drop" for="zip">
 <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5" stroke="#0F5F59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="#0F5F59" stroke-width="1.8" stroke-linecap="round"/></svg>
-<span style="font-size:19px;font-weight:600" id="dropText">Glissez le fichier .zip ici</span>
-<span class="faint" style="font-size:15px">ou cliquez pour le choisir · plusieurs exports acceptés</span>
+<span style="font-size:19px;font-weight:600" id="dropText">Drop the .zip file here</span>
+<span class="faint" style="font-size:15px">or click to choose it · several exports accepted</span>
 <input id="zip" type="file" accept=".zip,.txt" multiple>
 </label>
 <div class="stack" style="gap:8px" id="sending" hidden>
-<p class="muted" id="sendingText">Envoi du fichier…</p>
-<div class="progress" role="progressbar" aria-label="Envoi" aria-valuemin="0" aria-valuemax="100"><div id="sendBar"></div></div>
+<p class="muted" id="sendingText">Uploading the file…</p>
+<div class="progress" role="progressbar" aria-label="Upload" aria-valuemin="0" aria-valuemax="100"><div id="sendBar"></div></div>
 </div>
 <p class="error" id="error" role="alert"></p>
 
 <form class="stack" style="gap:28px" id="form" hidden>
 <div class="card stack" style="gap:14px;padding:22px 24px">
-<div class="row" style="justify-content:space-between"><p style="font-weight:600" id="fileName"></p><p style="font-size:14px;color:var(--accent);font-weight:600">Fichier reconnu</p></div>
+<div class="row" style="justify-content:space-between"><p style="font-weight:600" id="fileName"></p><p style="font-size:14px;color:var(--accent);font-weight:600">File recognised</p></div>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
 <div class="stat"><p>Messages</p><p id="sMessages"></p></div>
-<div class="stat"><p>Médias</p><p id="sMedia"></p></div>
+<div class="stat"><p>Media</p><p id="sMedia"></p></div>
 <div class="stat"><p>Participants</p><p id="sPeople"></p></div>
-<div class="stat"><p>Période</p><p id="sPeriod" style="font-size:16px"></p></div>
+<div class="stat"><p>Period</p><p id="sPeriod" style="font-size:16px"></p></div>
 </div>
 </div>
 <div class="stack" style="gap:8px">
-<label class="field" for="ctx">Contexte <span style="font-weight:400" class="faint">(facultatif)</span></label>
-<textarea id="ctx" name="context" rows="3" maxlength="2000" placeholder="Ex. : nous sommes amis depuis le lycée ; on s'est éloignés l'an dernier."></textarea>
-<p class="faint">Une phrase suffit : qui sont les personnes, la situation. L'analyse sera plus juste.</p>
+<label class="field" for="ctx">Context <span style="font-weight:400" class="faint">(optional)</span></label>
+<textarea id="ctx" name="context" rows="3" maxlength="2000" placeholder="E.g. we have been friends since high school; we drifted apart last year."></textarea>
+<p class="faint">One sentence is enough: who the people are, the situation. The analysis will be more accurate.</p>
 </div>
 <fieldset style="border:0;margin:0;padding:0">
-<legend style="font-weight:600;margin-bottom:10px">Ton du rapport</legend>
+<legend style="font-weight:600;margin-bottom:10px">Tone of the report</legend>
 <div class="choices">
-<label class="choice"><input type="radio" name="stance" value="descriptive"><span><strong>Descriptif</strong><br>Décrit sans juger.</span></label>
-<label class="choice"><input type="radio" name="stance" value="nuanced" checked><span><strong>Nuancé</strong> (conseillé)<br>Décrit et pèse les comportements.</span></label>
-<label class="choice"><input type="radio" name="stance" value="blunt"><span><strong>Franc</strong><br>Dit clairement ce qui ne va pas.</span></label>
+<label class="choice"><input type="radio" name="stance" value="descriptive"><span><strong>Descriptive</strong><br>Describes without judging.</span></label>
+<label class="choice"><input type="radio" name="stance" value="nuanced" checked><span><strong>Nuanced</strong> (recommended)<br>Describes and weighs behaviours.</span></label>
+<label class="choice"><input type="radio" name="stance" value="blunt"><span><strong>Blunt</strong><br>Says plainly what is not okay.</span></label>
 </div>
 </fieldset>
 <div class="stack" style="gap:10px">
-<button class="btn block" type="submit" style="min-height:56px;font-size:18px">Lancer l'analyse</button>
-<p class="faint" style="text-align:center">En lançant l'analyse, vous confirmez avoir le droit d'analyser cette conversation. <a href="/#confidentialite">Confidentialité</a></p>
+<button class="btn block" type="submit" style="min-height:56px;font-size:18px">Start the analysis</button>
+<p class="faint" style="text-align:center">By starting the analysis, you confirm you have the right to analyse this conversation. <a href="/#privacy">Privacy</a></p>
 </div>
 </form>
 </main>

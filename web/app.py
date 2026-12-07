@@ -116,7 +116,7 @@ def _who(request: Request) -> str | None:
 def _require(request: Request) -> str:
     who = _who(request)
     if not who:
-        raise HTTPException(401, "Code d'accès requis.")
+        raise HTTPException(401, "Access code required.")
     return who
 
 
@@ -134,11 +134,11 @@ def access(request: Request, response: Response, code: str = Form(...)):
     now = time.time()
     failures[ip] = [t for t in failures[ip] if now - t < 900]
     if len(failures[ip]) >= 10:
-        raise HTTPException(429, "Trop d'essais. Réessayez dans un quart d'heure.")
+        raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
     name = _check_code(code.strip())
     if not name:
         failures[ip].append(now)
-        raise HTTPException(401, "Ce code n'est pas valide.")
+        raise HTTPException(401, "This code is not valid.")
     response.set_cookie(COOKIE, _sign(name), max_age=30 * 86400, httponly=True,
                         samesite="lax", secure=COOKIE_SECURE)
     return {"ok": True}
@@ -163,7 +163,7 @@ def _job_dir(job_id: str) -> Path:
         raise HTTPException(404)
     d = JOBS / job_id
     if not (d / "job.json").exists():
-        raise HTTPException(404, "Analyse introuvable.")
+        raise HTTPException(404, "Analysis not found.")
     return d
 
 
@@ -189,7 +189,7 @@ def _own(request: Request, job_id: str) -> tuple[Path, dict]:
     d = _job_dir(job_id)
     job = _read(d)
     if job["owner"] != who:
-        raise HTTPException(404, "Analyse introuvable.")
+        raise HTTPException(404, "Analysis not found.")
     return d, job
 
 
@@ -222,7 +222,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
     """Saves the export(s), reads them (free) and returns a summary before anything is paid."""
     who = _require(request)
     if _remaining(who) == 0:
-        raise HTTPException(403, "Vous avez utilisé toutes vos analyses.")
+        raise HTTPException(403, "You have used all your analyses.")
     _cleanup()
     job_id = secrets.token_urlsafe(16)
     d = JOBS / job_id
@@ -233,7 +233,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
     for i, f in enumerate(files):
         if not (f.filename or "").lower().endswith((".zip", ".txt")):
             shutil.rmtree(d, ignore_errors=True)
-            raise HTTPException(400, "Envoyez le fichier .zip exporté depuis WhatsApp.")
+            raise HTTPException(400, "Please send the .zip file exported from WhatsApp.")
         target = up / f"export{i}{Path(f.filename).suffix.lower()}"
         with target.open("wb") as out:
             while chunk := f.file.read(1024 * 1024):
@@ -241,7 +241,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
                 if total > MAX_UPLOAD:
                     out.close()
                     shutil.rmtree(d, ignore_errors=True)
-                    raise HTTPException(413, f"Fichier trop gros (maximum {MAX_UPLOAD // 1024 // 1024} Mo).")
+                    raise HTTPException(413, f"File too large (maximum {MAX_UPLOAD // 1024 // 1024} MB).")
                 out.write(chunk)
         paths.append(target)
 
@@ -255,7 +255,7 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
         messages = []
     if not messages:
         shutil.rmtree(d, ignore_errors=True)
-        raise HTTPException(400, "Aucun message reconnu. Vérifiez qu'il s'agit bien d'un export WhatsApp.")
+        raise HTTPException(400, "No message recognised. Check that this is a WhatsApp export.")
     an = conf["analysis"]
     stats = metrics.compute(messages, an["session_gap_hours"])
     n_periods = len(periods.split(messages, an["period_tokens_min"], an["period_tokens_max"]))
@@ -281,7 +281,7 @@ def _run(job_id: str) -> None:
         llm = (FakeLLM if FAKE else Gemini)(conf, CostTracker(conf["prices"], out / "work" / "costs.json"))
         problems = llm.check_models()
         if problems:
-            raise RuntimeError("Modèles indisponibles : " + "; ".join(problems))
+            raise RuntimeError("Models unavailable: " + "; ".join(problems))
         pipeline.run(messages, llm, conf, out, context=job.get("context", ""),
                      progress=lambda step: _update(d, step=step))
         shutil.rmtree(d / "uploads", ignore_errors=True)  # the conversation itself is no longer needed
@@ -289,7 +289,7 @@ def _run(job_id: str) -> None:
         _update(d, state="done", step=None, finished=time.time())
     except Exception as e:  # noqa: BLE001
         print(f"Analysis {job_id} failed: {e!r}")
-        _update(d, state="failed", error="L'analyse a échoué. Relancez-la : ce qui est fait n'est pas repayé.")
+        _update(d, state="failed", error="The analysis failed. Run it again: what is already done is not paid for twice.")
 
 
 def _enqueue(job_id: str) -> None:
@@ -306,7 +306,7 @@ def start(request: Request, job_id: str, context: str = Form(""), stance: str = 
     first = job["state"] == "uploaded"
     if first:
         if _remaining(job["owner"]) == 0:
-            raise HTTPException(403, "Vous avez utilisé toutes vos analyses.")
+            raise HTTPException(403, "You have used all your analyses.")
         with lock:
             usage = _usage()
             usage[job["owner"]] += 1
@@ -331,17 +331,17 @@ def status(request: Request, job_id: str):
 def download(request: Request, job_id: str, fmt: str):
     d, job = _own(request, job_id)
     if fmt not in ("html", "md") or job["state"] != "done":
-        raise HTTPException(404, "Rapport introuvable.")
+        raise HTTPException(404, "Report not found.")
     path = d / "out" / f"report.{fmt}"
     if not path.exists():
-        raise HTTPException(404, "Rapport introuvable.")
+        raise HTTPException(404, "Report not found.")
     if fmt == "html" and request.query_params.get("print") == "1":
         page = path.read_text(encoding="utf-8").replace(
             "</body>", "<script>window.addEventListener('load',()=>window.print())</script></body>")
         return HTMLResponse(page)
     if fmt == "html" and request.query_params.get("view") == "1":
         return FileResponse(path, media_type="text/html")
-    return FileResponse(path, filename=f"rapport-chat-analysis.{fmt}")
+    return FileResponse(path, filename=f"chat-analysis-report.{fmt}")
 
 
 def resume_interrupted() -> None:

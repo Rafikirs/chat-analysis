@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exporter une conversation WhatsApp · Chat Analysis</title>
+<title>Export a WhatsApp conversation · Chat Analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -11,41 +11,41 @@
 <body>
 <header class="wrap top">
 <a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="15" rx="5" stroke="#0F5F59" stroke-width="2"/><path d="M8 19v5l5-5" stroke="#0F5F59" stroke-width="2" stroke-linejoin="round"/><path d="M8 13v-2M12 13V9M16 13v-3" stroke="#0F5F59" stroke-width="2" stroke-linecap="round"/></svg>Chat Analysis</a>
-<a class="btn" style="min-height:44px;font-size:15px;padding:0 20px" href="/access.html">J'ai mon fichier .zip</a>
+<a class="btn" style="min-height:44px;font-size:15px;padding:0 20px" href="/access.html">I have my .zip file</a>
 </header>
 <main class="wrap stack" style="gap:32px;padding-top:40px;padding-bottom:72px">
 <div class="stack" style="gap:12px;max-width:720px">
-<a href="/" style="font-size:14px">← Retour à l'accueil</a>
-<h1 style="font-size:clamp(32px,5vw,44px)">Exporter une conversation WhatsApp</h1>
-<p class="muted" style="font-size:18px">L'export se fait depuis votre téléphone, en une minute. Choisissez toujours <strong>avec les médias</strong> : sans eux, les vocaux et les photos ne peuvent pas être analysés.</p>
+<a href="/" style="font-size:14px">← Back to home</a>
+<h1 style="font-size:clamp(32px,5vw,44px)">Export a WhatsApp conversation</h1>
+<p class="muted" style="font-size:18px">The export is done from your phone and takes about a minute. Always choose <strong>with media</strong>: without it, voice notes and photos cannot be analysed.</p>
 </div>
-<div class="tabs" role="tablist" aria-label="Téléphone">
+<div class="tabs" role="tablist" aria-label="Phone">
 <button role="tab" id="tab-iphone" aria-controls="iphone" aria-selected="true">iPhone</button>
 <button role="tab" id="tab-android" aria-controls="android" aria-selected="false">Android</button>
 </div>
 <div class="row" style="align-items:flex-start;gap:40px">
 <div style="flex:999 1 520px;min-width:0">
 <ol class="steps" id="iphone" role="tabpanel" aria-labelledby="tab-iphone">
-<li class="step"><span class="num">1</span><div><p style="font-weight:600;font-size:17px">Ouvrez la conversation</p><p class="muted" style="font-size:15px">Dans WhatsApp, ouvrez la discussion à analyser (individuelle ou de groupe).</p></div></li>
-<li class="step"><span class="num">2</span><div><p style="font-weight:600;font-size:17px">Touchez le nom en haut</p><p class="muted" style="font-size:15px">Le nom du contact ou du groupe, tout en haut de l'écran.</p></div></li>
-<li class="step"><span class="num">3</span><div><p style="font-weight:600;font-size:17px">Exporter la discussion</p><p class="muted" style="font-size:15px">Faites défiler vers le bas et touchez « Exporter la discussion ».</p></div></li>
-<li class="step"><span class="num">4</span><div><p style="font-weight:600;font-size:17px">Joindre les médias</p><p class="muted" style="font-size:15px">Choisissez « Joindre les médias ». La préparation peut prendre un moment.</p></div></li>
-<li class="step"><span class="num">5</span><div><p style="font-weight:600;font-size:17px">Enregistrez le .zip</p><p class="muted" style="font-size:15px">Choisissez « Enregistrer dans Fichiers », ou envoyez-le-vous par e-mail pour le récupérer sur ordinateur.</p></div></li>
+<li class="step"><span class="num">1</span><div><p style="font-weight:600;font-size:17px">Open the conversation</p><p class="muted" style="font-size:15px">In WhatsApp, open the chat you want to analyse (individual or group).</p></div></li>
+<li class="step"><span class="num">2</span><div><p style="font-weight:600;font-size:17px">Tap the name at the top</p><p class="muted" style="font-size:15px">The contact or group name, at the very top of the screen.</p></div></li>
+<li class="step"><span class="num">3</span><div><p style="font-weight:600;font-size:17px">Export Chat</p><p class="muted" style="font-size:15px">Scroll down and tap “Export Chat”.</p></div></li>
+<li class="step"><span class="num">4</span><div><p style="font-weight:600;font-size:17px">Attach Media</p><p class="muted" style="font-size:15px">Choose “Attach Media”. Preparing the file can take a moment.</p></div></li>
+<li class="step"><span class="num">5</span><div><p style="font-weight:600;font-size:17px">Save the .zip</p><p class="muted" style="font-size:15px">Choose “Save to Files”, or email it to yourself to pick it up on a computer.</p></div></li>
 </ol>
 <ol class="steps" id="android" role="tabpanel" aria-labelledby="tab-android" hidden>
-<li class="step"><span class="num">1</span><div><p style="font-weight:600;font-size:17px">Ouvrez la conversation</p><p class="muted" style="font-size:15px">Dans WhatsApp, ouvrez la discussion à analyser (individuelle ou de groupe).</p></div></li>
-<li class="step"><span class="num">2</span><div><p style="font-weight:600;font-size:17px">Menu ⋮ puis « Plus »</p><p class="muted" style="font-size:15px">Les trois points en haut à droite, puis « Plus ».</p></div></li>
-<li class="step"><span class="num">3</span><div><p style="font-weight:600;font-size:17px">Exporter la discussion</p><p class="muted" style="font-size:15px">Touchez « Exporter la discussion ».</p></div></li>
-<li class="step"><span class="num">4</span><div><p style="font-weight:600;font-size:17px">Inclure les médias</p><p class="muted" style="font-size:15px">Choisissez « Inclure les médias ». La préparation peut prendre un moment.</p></div></li>
-<li class="step"><span class="num">5</span><div><p style="font-weight:600;font-size:17px">Enregistrez le .zip</p><p class="muted" style="font-size:15px">Enregistrez-le sur Google Drive ou dans vos fichiers, ou envoyez-le-vous par e-mail.</p></div></li>
+<li class="step"><span class="num">1</span><div><p style="font-weight:600;font-size:17px">Open the conversation</p><p class="muted" style="font-size:15px">In WhatsApp, open the chat you want to analyse (individual or group).</p></div></li>
+<li class="step"><span class="num">2</span><div><p style="font-weight:600;font-size:17px">Menu ⋮ then “More”</p><p class="muted" style="font-size:15px">The three dots at the top right, then “More”.</p></div></li>
+<li class="step"><span class="num">3</span><div><p style="font-weight:600;font-size:17px">Export chat</p><p class="muted" style="font-size:15px">Tap “Export chat”.</p></div></li>
+<li class="step"><span class="num">4</span><div><p style="font-weight:600;font-size:17px">Include media</p><p class="muted" style="font-size:15px">Choose “Include media”. Preparing the file can take a moment.</p></div></li>
+<li class="step"><span class="num">5</span><div><p style="font-weight:600;font-size:17px">Save the .zip</p><p class="muted" style="font-size:15px">Save it to Google Drive or to your files, or email it to yourself.</p></div></li>
 </ol>
 </div>
 <div class="note stack" style="flex:1 1 300px;min-width:0;gap:8px">
-<p style="font-weight:600;font-size:15px">Bon à savoir</p>
+<p style="font-weight:600;font-size:15px">Good to know</p>
 <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">
-<li>WhatsApp exporte environ les 40 000 derniers messages, et les médias pour les 10 000 derniers environ.</li>
-<li>Pour une très longue conversation, faites plusieurs exports à des moments différents et envoyez-les ensemble : les doublons sont retirés.</li>
-<li>Ne décompressez pas le fichier : envoyez le .zip tel quel.</li>
+<li>WhatsApp exports about the last 40,000 messages, and media for about the last 10,000.</li>
+<li>For a very long conversation, export several times at different moments and upload them together: duplicates are removed.</li>
+<li>Do not unzip the file: upload the .zip as it is.</li>
 </ul>
 </div>
 </div>

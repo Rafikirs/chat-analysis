@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Analyse · Chat Analysis</title>
+<title>Analysis · Chat Analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -16,28 +16,28 @@
 <main class="wrap narrow stack" style="padding-top:24px;padding-bottom:72px">
 <div class="card stack" style="gap:20px" id="running">
 <div class="stack" style="gap:8px">
-<h1 style="font-size:30px" id="runTitle">Analyse en cours…</h1>
-<p class="muted" style="font-size:15px" id="runText">Vous pouvez laisser cette page ouverte, elle se met à jour toute seule. Vous pouvez aussi la fermer et revenir plus tard avec le même lien.</p>
+<h1 style="font-size:30px" id="runTitle">Analysis in progress…</h1>
+<p class="muted" style="font-size:15px" id="runText">You can leave this page open, it updates by itself. You can also close it and come back later with the same link.</p>
 </div>
-<div class="progress" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
+<div class="progress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
 <ol class="prog" id="prog"></ol>
 <p class="error" id="error" role="alert"></p>
-<button class="btn" id="retry" hidden>Relancer l'analyse</button>
+<button class="btn" id="retry" hidden>Run the analysis again</button>
 </div>
 <div class="card stack" style="gap:20px" id="done" hidden>
 <div class="row" style="gap:12px">
 <span style="flex:none;width:40px;height:40px;border-radius:20px;background:#E3F0ED;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#0F5F59" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-<h1 style="font-size:30px">Votre rapport est prêt</h1>
+<h1 style="font-size:30px">Your report is ready</h1>
 </div>
 <div class="stack" style="gap:10px">
-<a class="btn block" id="pdf" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger le rapport (PDF)</a>
+<a class="btn block" id="pdf" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download the report (PDF)</a>
 <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-<a class="btn ghost" id="view" target="_blank" rel="noopener" style="min-height:46px;font-size:15px">Lire en ligne</a>
-<a class="btn ghost" id="html" style="min-height:46px;font-size:15px">Page web (.html)</a>
+<a class="btn ghost" id="view" target="_blank" rel="noopener" style="min-height:46px;font-size:15px">Read online</a>
+<a class="btn ghost" id="html" style="min-height:46px;font-size:15px">Web page (.html)</a>
 </div>
 </div>
-<p class="faint">Pour le PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d'impression. Les citations introuvables dans la conversation sont marquées ⚠. Le rapport est supprimé au bout de quelques jours.</p>
-<a href="/upload.html" style="font-size:15px">Analyser une autre conversation</a>
+<p class="faint">For the PDF, choose “Save as PDF” in the print window. Quotes that could not be found in the conversation are marked ⚠. The report is deleted after a few days.</p>
+<a href="/upload.html" style="font-size:15px">Analyse another conversation</a>
 </div>
 </main>
 <script src="/app.js"></script>

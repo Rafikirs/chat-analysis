@@ -1,13 +1,13 @@
 // Chat Analysis: small helpers for each page (no framework, no build step).
 
 const STEP_LABELS = {
-  media: "Vocaux, photos et vidéos",
-  metrics: "Calcul des chiffres",
-  reading: "Lecture du fil, période par période",
-  portraits: "Portraits des participants",
-  outline: "Plan du rapport",
-  writing: "Rédaction",
-  report: "Vérification des citations et mise en page",
+  media: "Voice notes, photos and videos",
+  metrics: "Computing the numbers",
+  reading: "Reading the conversation, period by period",
+  portraits: "Portraits of the participants",
+  outline: "Report outline",
+  writing: "Writing",
+  report: "Checking quotes and laying out the report",
 };
 
 async function api(path, options = {}) {
@@ -18,7 +18,7 @@ async function api(path, options = {}) {
     location.href = "/access.html";
     throw new Error("auth");
   }
-  if (!res.ok) throw new Error(data.error || "Une erreur est survenue. Réessayez.");
+  if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
   return data;
 }
 
@@ -59,7 +59,7 @@ function initUpload() {
   api("/api/me").then((me) => {
     if (me.remaining !== null && me.remaining !== undefined) {
       const el = document.getElementById("remaining");
-      el.textContent = `Analyses restantes avec votre code : ${me.remaining}`;
+      el.textContent = `Analyses left with your code: ${me.remaining}`;
       el.hidden = false;
     }
   }).catch(() => {});
@@ -78,23 +78,23 @@ function initUpload() {
     const sending = document.getElementById("sending");
     const bar = document.getElementById("sendBar");
     sending.hidden = false;
-    document.getElementById("sendingText").textContent = "Envoi du fichier…";
+    document.getElementById("sendingText").textContent = "Uploading the file…";
     const xhr = new XMLHttpRequest(); // XHR rather than fetch: it reports upload progress
     xhr.open("POST", "/api/uploads");
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
-      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Lecture de la conversation…";
+      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Reading the conversation…";
     };
     xhr.onload = () => {
       sending.hidden = true;
       let res = {};
       try { res = JSON.parse(xhr.responseText); } catch (_) { /* not JSON */ }
       if (xhr.status === 401) { location.href = "/access.html"; return; }
-      if (xhr.status !== 200) { error.textContent = res.error || "L'envoi a échoué. Réessayez."; return; }
+      if (xhr.status !== 200) { error.textContent = res.error || "The upload failed. Please try again."; return; }
       jobId = res.id;
       const s = res.summary;
-      const fmt = (n) => n.toLocaleString("fr-FR");
+      const fmt = (n) => n.toLocaleString("en-US");
       document.getElementById("fileName").textContent = [...files].map((f) => f.name).join(", ");
       document.getElementById("sMessages").textContent = fmt(s.messages);
       document.getElementById("sMedia").textContent = fmt(s.media);
@@ -102,7 +102,7 @@ function initUpload() {
       document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
       form.hidden = false;
     };
-    xhr.onerror = () => { sending.hidden = true; error.textContent = "L'envoi a échoué. Vérifiez votre connexion."; };
+    xhr.onerror = () => { sending.hidden = true; error.textContent = "The upload failed. Check your connection."; };
     xhr.send(data);
   }
 
@@ -151,13 +151,13 @@ function initAnalysis() {
     document.getElementById("bar").style.width = `${pct}%`;
     const title = document.getElementById("runTitle");
     if (job.state === "queued") {
-      title.textContent = job.position ? `En attente (${job.position} analyse(s) avant la vôtre)…` : "En attente…";
+      title.textContent = job.position ? `Waiting in line (${job.position} analysis ahead of yours)…` : "Waiting…";
     } else if (job.state === "failed") {
-      title.textContent = "L'analyse s'est interrompue";
+      title.textContent = "The analysis was interrupted";
       error.textContent = job.error || "";
       retry.hidden = false;
     } else {
-      title.textContent = "Analyse en cours…";
+      title.textContent = "Analysis in progress…";
     }
   }
 

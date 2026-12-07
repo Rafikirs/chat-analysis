@@ -34,7 +34,7 @@ def test_pages_are_public(client):
 def test_analysis_needs_a_code(client):
     assert client.get("/api/me").status_code == 401
     r = client.post("/api/access", data={"code": "wrong"})
-    assert r.status_code == 401 and r.json()["error"] == "Ce code n'est pas valide."
+    assert r.status_code == 401 and r.json()["error"] == "This code is not valid."
 
 
 def test_full_flow(client, tmp_path):
