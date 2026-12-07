@@ -49,7 +49,7 @@ def _int_env(name: str, default: int) -> int:
 
 
 def parse_codes(raw: str) -> dict[str, str]:
-    """"raph:abc,gabi:xyz" -> {"abc": "raph", "xyz": "gabi"} (code -> person)."""
+    """"alice:abc,bob:xyz" -> {"abc": "alice", "xyz": "bob"} (code -> person)."""
     codes = {}
     for item in raw.split(","):
         item = item.strip()
@@ -63,7 +63,7 @@ def parse_codes(raw: str) -> dict[str, str]:
             raise SystemExit("ACCESS_CODES still holds the placeholder code: set real codes in .env.")
         codes[code] = name.strip() or "guest"
     if not codes:
-        raise SystemExit("ACCESS_CODES is empty: set at least one code in .env (e.g. ACCESS_CODES=raph:my-code).")
+        raise SystemExit("ACCESS_CODES is empty: set at least one code in .env (e.g. ACCESS_CODES=alice:my-code).")
     return codes
 
 
