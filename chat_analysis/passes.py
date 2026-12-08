@@ -48,7 +48,14 @@ def reading(messages: list[Message], ranges, llm, work_dir: Path, system: str, g
                 logbook=logbook, numbers=metrics.to_text(metrics.compute(chunk, gap_hours, detailed=False), lang, short=True),
                 messages="\n".join(render(m) for m in chunk),
             )
-            note = _as_dict(llm.generate_json("reading", "reading", prompt, system))
+            try:
+                note = _as_dict(llm.generate_json("reading", "reading", prompt, system))
+            except RuntimeError as e:
+                if "Empty response" not in str(e):
+                    raise
+                # The model refused this period: one refused period must not sink the whole analysis.
+                print(f"  reading: period {n} refused by the model ({e})", flush=True)
+                note = {"summary": "(This period could not be read: the model refused to process it.)"}
             note["period"] = {"n": n, "start": chunk[0].timestamp.strftime("%Y-%m-%d"),
                               "end": chunk[-1].timestamp.strftime("%Y-%m-%d"), "messages": len(chunk)}
             _write(path, note)

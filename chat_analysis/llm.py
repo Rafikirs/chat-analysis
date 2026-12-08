@@ -83,9 +83,10 @@ class Gemini:
                 raise SystemExit("Missing key: put GEMINI_API_KEY in the .env file (see README).")
             # The SDK defaults to API version "v1", where preview models (like Pro) do not exist: use "v1beta".
             self.client = genai.Client(api_key=key, http_options=types.HttpOptions(api_version=api.get("version", "v1beta")))
-        # Real chats contain insults, arguments and intimate topics: only block the most severe content.
+        # Real chats contain insults, arguments and intimate topics: switch the optional filters off
+        # (BLOCK_ONLY_HIGH still refused some periods of a real conversation with FinishReason.SAFETY).
         self.safety = [
-            types.SafetySetting(category=c, threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH)
+            types.SafetySetting(category=c, threshold=types.HarmBlockThreshold.BLOCK_NONE)
             for c in (
                 types.HarmCategory.HARM_CATEGORY_HARASSMENT,
                 types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
@@ -142,7 +143,8 @@ class Gemini:
             cfg["thinking_config"] = t.ThinkingConfig(thinking_level=level)
 
         wait = 4
-        for attempt in range(7):
+        blocked = 0
+        for attempt in range(9):
             try:
                 resp = self.client.models.generate_content(model=model, contents=contents,
                                                            config=t.GenerateContentConfig(**cfg))
@@ -158,6 +160,10 @@ class Gemini:
                 raise
             self._track(step, model, resp)
             text = resp.text or ""
+            if not text and blocked < 2:
+                blocked += 1  # an empty answer is sometimes a one-off: ask again before giving up
+                cfg["temperature"] = min(temperature + 0.2 * blocked, 1.0)
+                continue
             if not text:
                 reason = resp.candidates[0].finish_reason if resp.candidates else resp.prompt_feedback
                 raise RuntimeError(f"Empty response from {model} ({reason})")
