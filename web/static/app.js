@@ -1,7 +1,7 @@
 // Chat Analysis: small helpers for each page (no framework, no build step).
 
 const STEP_LABELS = {
-  media: "Voice notes, photos and videos",
+  media: "Voice notes and photos",
   metrics: "Computing the numbers",
   reading: "Reading the conversation, period by period",
   portraits: "Portraits of the participants",
@@ -122,19 +122,6 @@ function initUpload() {
     document.getElementById("sMedia").textContent = fmt(s.media_analysed ?? s.media);
     document.getElementById("sPeople").textContent = s.participants.length;
     document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
-    document.getElementById("sCost").textContent = `about $${s.estimated_cost.toFixed(2)}`;
-    // Say what was set aside to keep the cost under the limit.
-    const notes = [];
-    if (s.messages_total > s.messages) notes.push(`only the last ${fmt(s.messages)} of ${fmt(s.messages_total)} messages are analysed`);
-    const photosAndVoice = s.media - (s.videos_skipped || 0);
-    if (s.media_analysed !== undefined && s.media_analysed < photosAndVoice)
-      notes.push(`${fmt(s.media_analysed)} of ${fmt(photosAndVoice)} photos and voice notes are looked at (the most recent)`);
-    if (s.videos_skipped) notes.push(`${fmt(s.videos_skipped)} videos are not analysed`);
-    const limitsNote = document.getElementById("sLimits");
-    if (notes.length) {
-      limitsNote.textContent = `To keep the cost under $${(s.max_cost || 5).toFixed(0)}: ${notes.join("; ")}.`;
-      limitsNote.hidden = false;
-    }
     form.hidden = false;
   }
 

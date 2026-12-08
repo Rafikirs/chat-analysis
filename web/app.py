@@ -263,17 +263,14 @@ def _import(job_id: str) -> None:
         if not messages:
             raise ValueError("no message recognised")
         stats = metrics.compute(messages, conf["analysis"]["session_gap_hours"])
-        _, cost, info = budget(messages, d / "out" / "work", conf)
+        _, _, info = budget(messages, d / "out" / "work", conf)
         summary = {"messages": info["messages_kept"], "messages_total": info["messages_total"],
                    "participants": [p for p in stats["participants"] if p],
                    "start": stats["start"], "end": stats["end"],
-                   "media": info["media_total"], "media_analysed": info["media_analysed"],
-                   "videos_skipped": info["videos_skipped"],
-                   "estimated_cost": round(cost, 2), "max_cost": info["max_cost"]}
+                   "media": info["media_total"], "media_analysed": info["media_analysed"]}
         if info["refused"]:
             _update(d, state="too_expensive", summary=summary,
-                    error=f"This conversation is too long to analyse within the ${info['max_cost']:.0f} limit, "
-                          "even without photos or voice notes. The analysis could not be done.")
+                    error="This conversation is too large to be analysed. The analysis could not be done.")
         else:
             _update(d, state="uploaded", summary=summary)
     except Exception as e:  # noqa: BLE001
