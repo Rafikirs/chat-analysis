@@ -44,7 +44,13 @@ def test_full_flow(client, tmp_path):
         r = client.post("/api/uploads", files={"files": ("chat.zip", f, "application/zip")})
     assert r.status_code == 200, r.text
     job_id = r.json()["id"]
-    assert r.json()["summary"]["messages"] > 0
+    # the export is read in the background: wait for the summary
+    for _ in range(100):
+        job = client.get(f"/api/analyses/{job_id}").json()
+        if job["state"] != "importing":
+            break
+        time.sleep(0.1)
+    assert job["state"] == "uploaded" and job["summary"]["messages"] > 0
     assert client.post(f"/api/analyses/{job_id}/start", data={"stance": "blunt"}).status_code == 200
     for _ in range(100):
         state = client.get(f"/api/analyses/{job_id}").json()["state"]
@@ -58,3 +64,18 @@ def test_full_flow(client, tmp_path):
     client.cookies.clear()
     client.post("/api/access", data={"code": "other-code"})
     assert client.get(f"/api/analyses/{job_id}").status_code == 404
+
+
+def test_unreadable_file_is_reported_after_upload(client):
+    client.post("/api/access", data={"code": "good-code"})
+    r = client.post("/api/uploads", files={"files": ("chat.zip", b"not a zip at all", "application/zip")})
+    assert r.status_code == 200
+    job_id = r.json()["id"]
+    for _ in range(100):
+        job = client.get(f"/api/analyses/{job_id}").json()
+        if job["state"] != "importing":
+            break
+        time.sleep(0.1)
+    assert job["state"] == "import_failed" and "No message recognised" in job["error"]
+    # an unreadable file cannot be analysed (and is never charged to the person's count)
+    assert client.post(f"/api/analyses/{job_id}/start").status_code == 409

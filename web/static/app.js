@@ -84,26 +84,46 @@ function initUpload() {
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
-      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Reading the conversation…";
+      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Finishing the upload…";
     };
     xhr.onload = () => {
-      sending.hidden = true;
       let res = {};
       try { res = JSON.parse(xhr.responseText); } catch (_) { /* not JSON */ }
       if (xhr.status === 401) { location.href = "/access.html"; return; }
-      if (xhr.status !== 200) { error.textContent = res.error || "The upload failed. Please try again."; return; }
+      if (xhr.status !== 200) { sending.hidden = true; error.textContent = res.error || "The upload failed. Please try again."; return; }
       jobId = res.id;
-      const s = res.summary;
-      const fmt = (n) => n.toLocaleString("en-US");
-      document.getElementById("fileName").textContent = [...files].map((f) => f.name).join(", ");
-      document.getElementById("sMessages").textContent = fmt(s.messages);
-      document.getElementById("sMedia").textContent = fmt(s.media);
-      document.getElementById("sPeople").textContent = s.participants.length;
-      document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
-      form.hidden = false;
+      document.getElementById("sendingText").textContent =
+        "File received. Reading the conversation… this can take several minutes for a large export. Keep this page open.";
+      bar.style.width = "100%";
+      waitForSummary(files);
     };
     xhr.onerror = () => { sending.hidden = true; error.textContent = "The upload failed. Check your connection."; };
     xhr.send(data);
+  }
+
+  // The server reads the export in the background; ask it every few seconds until the summary is ready.
+  async function waitForSummary(files) {
+    const sending = document.getElementById("sending");
+    let job;
+    try {
+      job = await api(`/api/analyses/${encodeURIComponent(jobId)}`);
+    } catch (e) {
+      sending.hidden = true;
+      error.textContent = e.message;
+      return;
+    }
+    if (job.state === "importing") { setTimeout(() => waitForSummary(files), 3000); return; }
+    sending.hidden = true;
+    if (job.state !== "uploaded") { error.textContent = job.error || "The file could not be read."; return; }
+    const s = job.summary;
+    const fmt = (n) => n.toLocaleString("en-US");
+    document.getElementById("fileName").textContent = [...files].map((f) => f.name).join(", ");
+    document.getElementById("sMessages").textContent = fmt(s.messages);
+    document.getElementById("sMedia").textContent = fmt(s.media);
+    document.getElementById("sPeople").textContent = s.participants.length;
+    document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
+    document.getElementById("sCost").textContent = `about $${s.estimated_cost.toFixed(2)}`;
+    form.hidden = false;
   }
 
   form.addEventListener("submit", async (e) => {

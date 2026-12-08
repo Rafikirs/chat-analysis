@@ -160,7 +160,7 @@ The settings that matter, and why:
 | `--use-http2` | Without it, Cloud Run refuses uploads larger than 32 MB (a WhatsApp export with media is larger) |
 | Cloud Storage volume on `/data` | Cloud Run's own disk is wiped when the instance stops; uploads and reports must survive |
 | Secret Manager for the 3 secrets | Keys and codes never appear in the image, the repository or the deploy command |
-| `MAX_UPLOAD_MB=300`, `--memory 2Gi` | Uploads are buffered in memory on Cloud Run |
+| `MAX_UPLOAD_MB=2048`, `--cpu 2 --memory 8Gi` | Cloud Run keeps uploads in memory while they arrive. A WhatsApp export with media easily reaches 1 to 2 GB |
 
 If an instance is stopped while an analysis is running (nobody has the page open), the analysis resumes the next time someone opens the site, without paying twice for finished steps.
 
@@ -183,10 +183,10 @@ gcloud storage buckets add-iam-policy-binding gs://BUCKET --member=serviceAccoun
 
 git clone https://github.com/Rafikirs/chat-analysis && cd chat-analysis
 gcloud run deploy chat-analysis --source . --region europe-west1 --allow-unauthenticated \
-  --no-cpu-throttling --max-instances 1 --min-instances 0 --cpu 1 --memory 2Gi --timeout 3600 --use-http2 \
+  --no-cpu-throttling --max-instances 1 --min-instances 0 --cpu 2 --memory 8Gi --timeout 3600 --use-http2 \
   --add-volume name=data,type=cloud-storage,bucket=BUCKET --add-volume-mount volume=data,mount-path=/data \
   --set-secrets GEMINI_API_KEY=gemini-key:latest,ACCESS_CODES=access-codes:latest,SESSION_SECRET=session-secret:latest \
-  --set-env-vars COOKIE_SECURE=1,MAX_UPLOAD_MB=300,MAX_ANALYSES_PER_CODE=3
+  --set-env-vars COOKIE_SECURE=1,MAX_UPLOAD_MB=2048,MAX_ANALYSES_PER_CODE=3
 ```
 
 The last command prints the public address (`https://chat-analysis-….run.app`). To change a code, create a new version of the `access-codes` secret and deploy again. Before opening the site to anyone, set a budget alert (Billing, Budgets & alerts) and a spending cap on the Gemini key (aistudio.google.com/spend).

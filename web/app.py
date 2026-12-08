@@ -90,6 +90,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="Chat Analysis", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 worker = ThreadPoolExecutor(max_workers=1)  # one analysis at a time, the others wait in line
+importer = ThreadPoolExecutor(max_workers=1)  # reads uploaded exports, without waiting behind an analysis
 lock = threading.Lock()
 queue: list[str] = []
 failures: dict[str, list[float]] = defaultdict(list)
@@ -219,7 +220,7 @@ def _conf(job: dict) -> dict:
 
 @app.post("/api/uploads")
 def upload(request: Request, files: list[UploadFile] = File(...)):
-    """Saves the export(s), reads them (free) and returns a summary before anything is paid."""
+    """Saves the export(s) and returns at once; the summary is ready a little later (/api/analyses/{id})."""
     who = _require(request)
     if _remaining(who) == 0:
         raise HTTPException(403, "You have used all your analyses.")
@@ -245,26 +246,35 @@ def upload(request: Request, files: list[UploadFile] = File(...)):
                 out.write(chunk)
         paths.append(target)
 
-    job = {"id": job_id, "owner": who, "state": "uploaded", "step": None, "created": time.time(),
+    job = {"id": job_id, "owner": who, "state": "importing", "step": None, "created": time.time(),
            "names": [f.filename for f in files]}
     _write(d, job)
-    conf = _conf(job)
+    importer.submit(_import, job_id)  # reading a large export takes minutes: done in the background
+    return {"id": job_id}
+
+
+def _import(job_id: str) -> None:
+    """Reads the uploaded export(s) (free), then stores a summary so the person can decide to pay."""
+    d = JOBS / job_id
     try:
+        conf = _conf(_read(d))
+        paths = sorted((d / "uploads").iterdir())
         messages = import_exports(paths, d / "out" / "work", conf)
-    except Exception:  # noqa: BLE001
-        messages = []
-    if not messages:
-        shutil.rmtree(d, ignore_errors=True)
-        raise HTTPException(400, "No message recognised. Check that this is a WhatsApp export.")
-    an = conf["analysis"]
-    stats = metrics.compute(messages, an["session_gap_hours"])
-    n_periods = len(periods.split(messages, an["period_tokens_min"], an["period_tokens_max"]))
-    _, cost = estimate.estimate(messages, n_periods, min(len(stats["participants"]), an["max_portraits"]), conf, True)
-    summary = {"messages": stats["messages"], "participants": [p for p in stats["participants"] if p],
-               "start": stats["start"], "end": stats["end"],
-               "media": sum(1 for m in messages if m.file), "estimated_cost": round(cost, 2)}
-    _update(d, summary=summary)
-    return {"id": job_id, "summary": summary}
+        if not messages:
+            raise ValueError("no message recognised")
+        an = conf["analysis"]
+        stats = metrics.compute(messages, an["session_gap_hours"])
+        n_periods = len(periods.split(messages, an["period_tokens_min"], an["period_tokens_max"]))
+        _, cost = estimate.estimate(messages, n_periods, min(len(stats["participants"]), an["max_portraits"]), conf, True)
+        summary = {"messages": stats["messages"], "participants": [p for p in stats["participants"] if p],
+                   "start": stats["start"], "end": stats["end"],
+                   "media": sum(1 for m in messages if m.file), "estimated_cost": round(cost, 2)}
+        _update(d, state="uploaded", summary=summary)
+    except Exception as e:  # noqa: BLE001
+        print(f"Import {job_id} failed: {e!r}")
+        shutil.rmtree(d / "uploads", ignore_errors=True)
+        shutil.rmtree(d / "out", ignore_errors=True)
+        _update(d, state="import_failed", error="No message recognised. Check that this is a WhatsApp export.")
 
 
 def _run(job_id: str) -> None:
@@ -303,6 +313,8 @@ def start(request: Request, job_id: str, context: str = Form(""), stance: str = 
     d, job = _own(request, job_id)
     if job["state"] in ("queued", "running", "done"):
         return {"ok": True}
+    if job["state"] in ("importing", "import_failed"):
+        raise HTTPException(409, "The file has not been read yet.")
     first = job["state"] == "uploaded"
     if first:
         if _remaining(job["owner"]) == 0:
@@ -347,8 +359,13 @@ def download(request: Request, job_id: str, fmt: str):
 def resume_interrupted() -> None:
     """Analyses interrupted by a restart start again: finished steps are not paid twice."""
     for d in sorted(JOBS.iterdir(), key=lambda p: p.stat().st_mtime):
-        if (d / "job.json").exists() and _read(d)["state"] in ("queued", "running"):
+        if not (d / "job.json").exists():
+            continue
+        state = _read(d)["state"]
+        if state in ("queued", "running"):
             _enqueue(d.name)
+        elif state == "importing":
+            importer.submit(_import, d.name)
 
 
 @app.exception_handler(StarletteHTTPException)
