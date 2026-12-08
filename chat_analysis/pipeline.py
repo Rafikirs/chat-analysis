@@ -89,7 +89,9 @@ def run(messages: list[Message], llm, conf: dict, out: Path, context: str = "",
         return None
 
     step("outline")
-    limits = report.blind_spots(messages, lang)
+    limits_file = work_dir / "limits.json"
+    limits_info = json.loads(limits_file.read_text(encoding="utf-8")) if limits_file.exists() else None
+    limits = report.blind_spots(messages, lang, limits_info)
     dossier = passes.build_dossier(notes, portraits, dyn, stats, limits, lang)
     (work_dir / "dossier.txt").write_text(dossier, encoding="utf-8")
     outline = passes.outline(dossier, llm, work_dir, system, L["language_name"])

@@ -102,6 +102,12 @@ To redo a single step, delete its result in `work/` and rerun. For example, to r
 
 - `stance`: `descriptive` (describes without judging), `nuanced` (default) or `blunt` (says plainly when a behaviour is unacceptable).
 - `pseudonymize = true`: the model only sees "Person A, B…" as authors; real names are put back in the report. First names mentioned inside messages stay visible.
+- `[limits]`: keeps the cost under control, in this order:
+  1. only the last `max_messages` messages are analysed (20,000);
+  2. videos are not analysed (`analyse_videos = false`);
+  3. only the most recent media are looked at: the first value of `media_steps` (1,000);
+  4. if the estimate is above `max_cost_usd` ($5), the media go down step by step (1,000 → 500 → 250 → 0) and the free estimate is run again each time; if it is still above with no media, the analysis is refused with a message.
+  What was set aside is listed in the report's "blind spots" note.
 - `[aliases]`: merges the names of one person (unsaved number, renamed contact).
 - `[models]` and `[prices]`: models used and their prices. Gemini Flash prices double on 2027-01-01: remember to update `[prices]`.
 - `report_language`: `fr` or `en`. Report wording lives in `chat_analysis/i18n.py`.
@@ -213,6 +219,7 @@ The tests run the whole pipeline on a fake chat with a fake model (`CHAT_ANALYSI
 | `chat_analysis/prompts.py` | Every instruction sent to the model |
 | `chat_analysis/report.py` | Assembly, quote check, HTML |
 | `chat_analysis/estimate.py` | Cost estimate before running |
+| `chat_analysis/limits.py` | Cost limits: last messages, media steps, $5 cap |
 | `chat_analysis/llm.py` | Gemini calls, retries, cost tracking, fake model |
 | `chat_analysis/i18n.py` | Report wording (French, English) |
 | `chat_analysis/pipeline.py` | The paid steps, from media to report (shared by the command line and the site) |

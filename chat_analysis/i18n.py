@@ -14,6 +14,10 @@ LABELS = {
         "limit_missing": "Médias absents de l'export : {n}.",
         "limit_deleted": "Messages supprimés, au contenu inconnu : {n}.",
         "limit_cap": "L'export WhatsApp est limité à environ 40 000 messages : le début de la conversation manque peut-être.",
+        "limit_messages": ("Pour limiter le coût, seuls les {kept} derniers messages sur {total} sont analysés, "
+                           "du {start} au {end}."),
+        "limit_media": "Pour limiter le coût, {analysed} médias sur {total} ont été analysés (les plus récents).",
+        "limit_videos": "Les vidéos ({n}) ne sont pas analysées.",
         "annex_numbers": "## Annexe A. Les chiffres",
         "annex_quotes": "## Annexe B. Vérification des citations",
         "quotes_summary": ("{checked} citations vérifiées automatiquement dans la conversation, {missing} introuvables "
@@ -47,6 +51,9 @@ LABELS = {
         "limit_missing": "{n} media files were not included in the export.",
         "limit_deleted": "{n} messages were deleted and their content is unknown.",
         "limit_cap": "WhatsApp exports are capped at about 40,000 messages: the start of the chat may be missing.",
+        "limit_messages": "To keep the cost down, only the last {kept} of {total} messages are analysed, from {start} to {end}.",
+        "limit_media": "To keep the cost down, {analysed} of {total} media were analysed (the most recent ones).",
+        "limit_videos": "Videos ({n}) are not analysed.",
         "annex_numbers": "## Appendix A. Numbers",
         "annex_quotes": "## Appendix B. Quote check",
         "quotes_summary": "{checked} quotes checked against the chat, {missing} not found (marked ⚠ in the text).",

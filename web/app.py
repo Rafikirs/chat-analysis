@@ -28,8 +28,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chat_analysis import estimate, metrics, periods, pipeline
-from chat_analysis.cli import ROOT, import_exports, load_env
+from chat_analysis import metrics, pipeline
+from chat_analysis.cli import ROOT, budget, import_exports, load_env
 from chat_analysis.config import load_config
 from chat_analysis.llm import CostTracker, FakeLLM, Gemini
 from chat_analysis.model import load
@@ -262,14 +262,20 @@ def _import(job_id: str) -> None:
         messages = import_exports(paths, d / "out" / "work", conf)
         if not messages:
             raise ValueError("no message recognised")
-        an = conf["analysis"]
-        stats = metrics.compute(messages, an["session_gap_hours"])
-        n_periods = len(periods.split(messages, an["period_tokens_min"], an["period_tokens_max"]))
-        _, cost = estimate.estimate(messages, n_periods, min(len(stats["participants"]), an["max_portraits"]), conf, True)
-        summary = {"messages": stats["messages"], "participants": [p for p in stats["participants"] if p],
+        stats = metrics.compute(messages, conf["analysis"]["session_gap_hours"])
+        _, cost, info = budget(messages, d / "out" / "work", conf)
+        summary = {"messages": info["messages_kept"], "messages_total": info["messages_total"],
+                   "participants": [p for p in stats["participants"] if p],
                    "start": stats["start"], "end": stats["end"],
-                   "media": sum(1 for m in messages if m.file), "estimated_cost": round(cost, 2)}
-        _update(d, state="uploaded", summary=summary)
+                   "media": info["media_total"], "media_analysed": info["media_analysed"],
+                   "videos_skipped": info["videos_skipped"],
+                   "estimated_cost": round(cost, 2), "max_cost": info["max_cost"]}
+        if info["refused"]:
+            _update(d, state="too_expensive", summary=summary,
+                    error=f"This conversation is too long to analyse within the ${info['max_cost']:.0f} limit, "
+                          "even without photos or voice notes. The analysis could not be done.")
+        else:
+            _update(d, state="uploaded", summary=summary)
     except Exception as e:  # noqa: BLE001
         print(f"Import {job_id} failed: {e!r}")
         shutil.rmtree(d / "uploads", ignore_errors=True)
@@ -315,6 +321,8 @@ def start(request: Request, job_id: str, context: str = Form(""), stance: str = 
         return {"ok": True}
     if job["state"] in ("importing", "import_failed"):
         raise HTTPException(409, "The file has not been read yet.")
+    if job["state"] == "too_expensive":
+        raise HTTPException(409, job.get("error") or "This conversation is too long to analyse.")
     first = job["state"] == "uploaded"
     if first:
         if _remaining(job["owner"]) == 0:

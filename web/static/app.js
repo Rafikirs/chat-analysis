@@ -119,10 +119,22 @@ function initUpload() {
     const fmt = (n) => n.toLocaleString("en-US");
     document.getElementById("fileName").textContent = [...files].map((f) => f.name).join(", ");
     document.getElementById("sMessages").textContent = fmt(s.messages);
-    document.getElementById("sMedia").textContent = fmt(s.media);
+    document.getElementById("sMedia").textContent = fmt(s.media_analysed ?? s.media);
     document.getElementById("sPeople").textContent = s.participants.length;
     document.getElementById("sPeriod").textContent = `${s.start} → ${s.end}`;
     document.getElementById("sCost").textContent = `about $${s.estimated_cost.toFixed(2)}`;
+    // Say what was set aside to keep the cost under the limit.
+    const notes = [];
+    if (s.messages_total > s.messages) notes.push(`only the last ${fmt(s.messages)} of ${fmt(s.messages_total)} messages are analysed`);
+    const photosAndVoice = s.media - (s.videos_skipped || 0);
+    if (s.media_analysed !== undefined && s.media_analysed < photosAndVoice)
+      notes.push(`${fmt(s.media_analysed)} of ${fmt(photosAndVoice)} photos and voice notes are looked at (the most recent)`);
+    if (s.videos_skipped) notes.push(`${fmt(s.videos_skipped)} videos are not analysed`);
+    const limitsNote = document.getElementById("sLimits");
+    if (notes.length) {
+      limitsNote.textContent = `To keep the cost under $${(s.max_cost || 5).toFixed(0)}: ${notes.join("; ")}.`;
+      limitsNote.hidden = false;
+    }
     form.hidden = false;
   }
 

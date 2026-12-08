@@ -45,7 +45,7 @@ def restore_names(text: str, pseudonyms: dict[str, str]) -> str:
     return text
 
 
-def blind_spots(messages: list[Message], lang: str) -> str:
+def blind_spots(messages: list[Message], lang: str, limits: dict | None = None) -> str:
     L = labels(lang)
     missing = sum(m.kind == "media_missing" for m in messages)
     deleted = sum(m.kind == "deleted" for m in messages)
@@ -54,8 +54,16 @@ def blind_spots(messages: list[Message], lang: str) -> str:
         parts.append(L["limit_missing"].format(n=missing))
     if deleted:
         parts.append(L["limit_deleted"].format(n=deleted))
-    if len(messages) >= 39000:
+    lim = limits or {}
+    if lim.get("messages_total", 0) >= 39000 or (not lim and len(messages) >= 39000):
         parts.append(L["limit_cap"])
+    if lim.get("messages_kept", 0) < lim.get("messages_total", 0):
+        parts.append(L["limit_messages"].format(kept=lim["messages_kept"], total=lim["messages_total"],
+                                                start=lim.get("start", "?"), end=lim.get("end", "?")))
+    if lim and lim.get("media_analysed", 0) < lim.get("media_total", 0) - lim.get("videos_skipped", 0):
+        parts.append(L["limit_media"].format(analysed=lim["media_analysed"], total=lim["media_total"]))
+    if lim.get("videos_skipped"):
+        parts.append(L["limit_videos"].format(n=lim["videos_skipped"]))
     return " ".join(parts)
 
 

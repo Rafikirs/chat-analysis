@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from .model import Message, estimate_tokens, render
 
-# Assumptions (orders of magnitude, to be recalibrated with the real costs of the first analyses)
+# Assumptions (orders of magnitude). Recalibrated on 2026-12-08 with the first real analysis (9,410 messages,
+# 1,482 media: $1.69 real for $3.93 estimated, the gap being mostly the size of the writing dossier).
 PHOTO_IN, PHOTO_OUT = 1000, 100                 # image + prompt + context / description
-AUDIO_TOKENS_PER_S, VOICE_OUT_PER_MIN = 25, 250  # 25 tokens per second of audio (Gemini pricing page)
+AUDIO_TOKENS_PER_S, VOICE_OUT_PER_MIN = 32, 250  # ~32 tokens per second of audio
 VIDEO_TOKENS_PER_S, VIDEO_OUT = 300, 150
 DEFAULT_VOICE_S, DEFAULT_VIDEO_S = 30, 20
 THINKING = {"reading": 2000, "portraits": 1500, "outline": 3000, "writing": 3000}  # thinking tokens per call
@@ -21,7 +22,7 @@ def _cost(prices: dict, model: str, tokens_in: float, tokens_out: float, audio: 
 
 def estimate(messages: list[Message], n_periods: int, n_portraits: int, conf: dict, with_media: bool = True) -> tuple[str, float]:
     prices, models = conf["prices"], conf["models"]
-    media = [m for m in messages if m.media_available and with_media]
+    media = [m for m in messages if m.media_available and with_media and not (m.media or {}).get("skipped")]
     images = sum(m.kind in ("photo", "sticker", "document") for m in media)
     voices = [m for m in media if m.kind == "voice"]
     videos = [m for m in media if m.kind == "video"]
@@ -30,7 +31,7 @@ def estimate(messages: list[Message], n_periods: int, n_portraits: int, conf: di
 
     thread = sum(estimate_tokens(render(m)) for m in messages) + images * 80 + voice_s / 60 * 200 + len(videos) * 150
     summaries = thread * 0.08
-    dossier = min(thread * 0.12 + 15000, 180000)
+    dossier = min(thread * 0.02 + 5000, 180000)  # real dossier: ~13k tokens for ~380k tokens of chat
     n_sections = int(min(12, max(4, 4 + thread / 40000)))  # the outline adapts the number of sections to the material
 
     rows = [

@@ -60,6 +60,9 @@ def render(m: Message, names: dict[str, str] | None = None) -> str:
     md = m.media or {}
     caption = f" {m.text}" if m.text else ""
 
+    if md.get("skipped") and m.kind in ("voice", "photo", "video", "sticker", "document"):
+        label = {"voice": "Voice note", "photo": "Photo", "video": "Video", "sticker": "Sticker", "document": "Document"}[m.kind]
+        return f"[{ts}] {author}: [{label}, not analysed]{caption}"
     if m.kind == "system":
         return f"[{ts}] — [Event: {m.text}]"
     if m.kind == "deleted":

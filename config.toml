@@ -53,6 +53,13 @@ pseudonymize = false           # true: the model only sees "Person A, B…" as a
 stance = "nuanced"             # "descriptive", "nuanced" or "blunt"
 user_context = ""              # e.g. "Léa and Sam have been a couple since 2022."
 
+[limits]
+# Keep the cost of one analysis under control (see chat_analysis/limits.py).
+max_messages = 20000                # only the most recent messages are analysed
+media_steps = [1000, 500, 250, 0]   # media analysed: the most recent 1000; fewer if the estimate is above the cap
+analyse_videos = false              # videos are the most expensive media and add the least
+max_cost_usd = 5.0                  # if even 0 media stays above this estimate, the analysis is refused (0 = no cap)
+
 [aliases]
 # Merge several names of the same person (unsaved number, renamed contact…)
 # "+33 6 12 34 56 78" = "Léa"

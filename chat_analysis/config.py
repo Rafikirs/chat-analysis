@@ -28,6 +28,12 @@ DEFAULTS = {
         "stance": "nuanced",
         "user_context": "",
     },
+    "limits": {
+        "max_messages": 20000,
+        "media_steps": [1000, 500, 250, 0],
+        "analyse_videos": False,
+        "max_cost_usd": 5.0,
+    },
     "aliases": {},
 }
 

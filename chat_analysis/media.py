@@ -54,6 +54,8 @@ def _clean_raw(text: str) -> str:
 
 def _pending(m: Message) -> bool:
     done = m.media.get("description") or m.media.get("transcript")
+    if m.media.get("skipped"):  # set aside by the cost limits (see limits.py)
+        return False
     return bool(m.file and m.media_available and m.kind in HANDLED and (not done or m.media.get("failed")))
 
 

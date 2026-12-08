@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from collections import Counter
 from pathlib import Path
 
-from . import estimate, metrics, periods, pipeline, report
+from . import limits, metrics, pipeline, report
 from .config import load_config
 from .llm import CostTracker, FakeLLM, Gemini
 from .media import duration
@@ -29,21 +30,36 @@ def load_env(path: Path) -> None:
 
 
 def import_exports(exports: list[Path], work_dir: Path, conf: dict):
-    batches = []
+    """Reads the export(s) (free), applies the message and media limits, then extracts only the media to analyse."""
+    batches, sources = [], {}
     for e in exports:
         print(f"Reading {e.name}…")
         msgs, source = read_export(e, conf["analysis"]["date_order"])
-        for m in msgs:
-            if m.file and m.media_available:
-                path = source.extract(m.file, work_dir / "media")
-                if m.kind in ("voice", "video"):
-                    m.media["duration_s"] = duration(path)
+        sources.update({id(m): source for m in msgs})
         batches.append(msgs)
     messages = merge(batches)
     apply_aliases(messages, conf.get("aliases", {}))
+    messages, info = limits.trim(messages, conf)
+    for m in messages:
+        if m.file and m.media_available and not m.media.get("skipped"):
+            path = sources[id(m)].extract(m.file, work_dir / "media")
+            if m.kind in ("voice", "video"):
+                m.media["duration_s"] = duration(path)
     if messages:  # never keep an empty import: it would be "resumed" on the next run
         save(messages, work_dir / "messages.jsonl")
+        (work_dir / "limits.json").write_text(json.dumps(info), encoding="utf-8")
     return messages
+
+
+def budget(messages, work_dir: Path, conf: dict, with_media: bool = True) -> tuple[str, float, dict]:
+    """Fits the number of analysed media to the cost cap and records what was set aside (free)."""
+    table, cost, info = limits.fit_budget(messages, conf, with_media)
+    f = work_dir / "limits.json"
+    previous = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    info = {"messages_total": len(messages), "messages_kept": len(messages), **previous, **info}
+    f.write_text(json.dumps(info), encoding="utf-8")
+    save(messages, work_dir / "messages.jsonl")
+    return table, cost, info
 
 
 def main(argv=None) -> None:
@@ -89,10 +105,15 @@ def main(argv=None) -> None:
           f"participants: {', '.join(real_stats['participants'])}")
     print("Kinds: " + ", ".join(f"{k} {v}" for k, v in kinds.most_common()))
 
-    n_periods = len(periods.split(messages, an["period_tokens_min"], an["period_tokens_max"]))
-    n_portraits = min(len(real_stats["participants"]), an["max_portraits"])
-    table, total = estimate.estimate(messages, n_periods, n_portraits, conf, not args.no_media)
+    table, total, info = budget(messages, work_dir, conf, not args.no_media)
+    if info["messages_kept"] < info["messages_total"]:
+        print(f"Limit: only the last {info['messages_kept']} of {info['messages_total']} messages are analysed.")
+    print(f"Media analysed: {info['media_analysed']} of {info['media_total']}"
+          + (f" ({info['videos_skipped']} videos not analysed)" if info["videos_skipped"] else ""))
     print("\nEstimated cost of the full analysis:\n" + table)
+    if info["refused"]:
+        sys.exit(f"The estimate stays above the ${info['max_cost']:.2f} cap even without media: analysis refused. "
+                 "Raise max_cost_usd or lower max_messages in config.toml ([limits]).")
     if (args.estimate and not args.check_models) or until == 0:
         return
 

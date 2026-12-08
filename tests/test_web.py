@@ -79,3 +79,30 @@ def test_unreadable_file_is_reported_after_upload(client):
     assert job["state"] == "import_failed" and "No message recognised" in job["error"]
     # an unreadable file cannot be analysed (and is never charged to the person's count)
     assert client.post(f"/api/analyses/{job_id}/start").status_code == 409
+
+
+def test_too_expensive_conversation_is_refused(client, tmp_path, monkeypatch):
+    import web.app
+    real = web.app._conf
+
+    def tiny_cap(job):
+        conf = real(job)
+        conf["limits"]["max_cost_usd"] = 0.00001
+        conf["limits"]["max_messages"] = 100
+        return conf
+
+    monkeypatch.setattr(web.app, "_conf", tiny_cap)
+    client.post("/api/access", data={"code": "good-code"})
+    with open(build(tmp_path, n=300), "rb") as f:
+        job_id = client.post("/api/uploads", files={"files": ("chat.zip", f, "application/zip")}).json()["id"]
+    for _ in range(100):
+        job = client.get(f"/api/analyses/{job_id}").json()
+        if job["state"] != "importing":
+            break
+        time.sleep(0.1)
+    assert job["state"] == "too_expensive" and "could not be done" in job["error"]
+    assert job["summary"]["messages"] == 100 and job["summary"]["messages_total"] > 100
+    assert job["summary"]["media_analysed"] == 0
+    # refused before anything is spent, and not counted
+    assert client.post(f"/api/analyses/{job_id}/start").status_code == 409
+    assert client.get("/api/me").json()["remaining"] is None  # no quota set in tests: nothing counted either way
