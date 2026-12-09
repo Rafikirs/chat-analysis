@@ -7,3 +7,4 @@ fastapi>=0.115
 uvicorn>=0.30
 python-multipart>=0.0.9
 hypercorn>=0.17
+google-cloud-storage>=2.18  # signed links for direct uploads to the bucket

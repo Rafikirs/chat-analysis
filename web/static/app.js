@@ -73,31 +73,80 @@ function initUpload() {
     if (!files.length) return;
     error.textContent = "";
     form.hidden = true;
+    document.getElementById("sending").hidden = false;
+    document.getElementById("sendingText").textContent = "Uploading the file…";
+    const names = [...files].map((f) => f.name);
+    const sizes = [...files].map((f) => f.size);
+    // Ask for direct upload links to Cloud Storage; without them, send the file to the server itself.
+    fetch("/api/uploads/new", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names, sizes }) })
+      .then(async (r) => {
+        const res = await r.json().catch(() => ({}));
+        if (r.status === 401) { location.href = "/access.html"; return; }
+        if (!r.ok) throw new Error(res.error || "The upload failed. Please try again.");
+        if (res.uploads) sendDirect(files, res.id, res.uploads);
+        else sendToServer(files);
+      })
+      .catch((e) => uploadFailed(e.message));
+  }
+
+  function uploadFailed(message) {
+    document.getElementById("sending").hidden = true;
+    error.textContent = message || "The upload failed. Check your connection.";
+  }
+
+  function progress(loaded, total) {
+    document.getElementById("sendBar").style.width = `${Math.round((loaded / total) * 100)}%`;
+    if (loaded === total) document.getElementById("sendingText").textContent = "Finishing the upload…";
+  }
+
+  function received(files) {
+    document.getElementById("sendingText").textContent =
+      "File received. Reading the conversation… this can take several minutes for a large export. Keep this page open.";
+    document.getElementById("sendBar").style.width = "100%";
+    waitForSummary(files);
+  }
+
+  // One PUT per file, straight to the storage bucket (XHR rather than fetch: it reports upload progress).
+  function sendDirect(files, id, uploads) {
+    const total = [...files].reduce((n, f) => n + f.size, 0);
+    let done = 0;
+    const next = (i) => {
+      if (i === files.length) {
+        jobId = id;
+        api(`/api/uploads/${encodeURIComponent(id)}/done`, { method: "POST" })
+          .then(() => received(files)).catch((e) => uploadFailed(e.message));
+        return;
+      }
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploads[i].url);
+      for (const [k, v] of Object.entries(uploads[i].headers)) xhr.setRequestHeader(k, v);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) progress(done + e.loaded, total); };
+      xhr.onload = () => {
+        if (xhr.status !== 200) { uploadFailed("The upload failed. Please try again."); return; }
+        done += files[i].size;
+        next(i + 1);
+      };
+      xhr.onerror = () => uploadFailed();
+      xhr.send(files[i]);
+    };
+    next(0);
+  }
+
+  function sendToServer(files) {
     const data = new FormData();
     for (const f of files) data.append("files", f);
-    const sending = document.getElementById("sending");
-    const bar = document.getElementById("sendBar");
-    sending.hidden = false;
-    document.getElementById("sendingText").textContent = "Uploading the file…";
-    const xhr = new XMLHttpRequest(); // XHR rather than fetch: it reports upload progress
+    const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/uploads");
-    xhr.upload.onprogress = (e) => {
-      if (!e.lengthComputable) return;
-      bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
-      if (e.loaded === e.total) document.getElementById("sendingText").textContent = "Finishing the upload…";
-    };
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) progress(e.loaded, e.total); };
     xhr.onload = () => {
       let res = {};
       try { res = JSON.parse(xhr.responseText); } catch (_) { /* not JSON */ }
       if (xhr.status === 401) { location.href = "/access.html"; return; }
-      if (xhr.status !== 200) { sending.hidden = true; error.textContent = res.error || "The upload failed. Please try again."; return; }
+      if (xhr.status !== 200) { uploadFailed(res.error || "The upload failed. Please try again."); return; }
       jobId = res.id;
-      document.getElementById("sendingText").textContent =
-        "File received. Reading the conversation… this can take several minutes for a large export. Keep this page open.";
-      bar.style.width = "100%";
-      waitForSummary(files);
+      received(files);
     };
-    xhr.onerror = () => { sending.hidden = true; error.textContent = "The upload failed. Check your connection."; };
+    xhr.onerror = () => uploadFailed();
     xhr.send(data);
   }
 

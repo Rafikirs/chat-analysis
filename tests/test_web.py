@@ -106,3 +106,34 @@ def test_too_expensive_conversation_is_refused(client, tmp_path, monkeypatch):
     # refused before anything is spent, and not counted
     assert client.post(f"/api/analyses/{job_id}/start").status_code == 409
     assert client.get("/api/me").json()["remaining"] is None  # no quota set in tests: nothing counted either way
+
+
+def test_without_bucket_the_page_falls_back_to_the_server(client):
+    client.post("/api/access", data={"code": "good-code"})
+    r = client.post("/api/uploads/new", json={"names": ["chat.zip"], "sizes": [10]})
+    assert r.status_code == 200 and r.json()["uploads"] is None
+
+
+def test_direct_upload_to_the_bucket(client, tmp_path, monkeypatch):
+    import web.app
+    monkeypatch.setattr(web.app, "UPLOAD_BUCKET", "test-bucket")
+    monkeypatch.setattr(web.app, "_signed_put_url", lambda key, size: f"https://storage.example/{key}?size={size}")
+    client.post("/api/access", data={"code": "good-code"})
+    export = build(tmp_path, n=300)
+    size = export.stat().st_size
+    assert client.post("/api/uploads/new", json={"names": ["a.pdf"], "sizes": [size]}).status_code == 400
+    r = client.post("/api/uploads/new", json={"names": ["chat.zip"], "sizes": [size]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    job_id, up = body["id"], body["uploads"][0]
+    assert up["url"].startswith(f"https://storage.example/jobs/{job_id}/uploads/export0.zip")
+    assert up["headers"]["x-goog-content-length-range"] == f"{size},{size}"
+    # the browser writes the file into the bucket (here: straight onto the "mounted" folder)
+    (web.app.JOBS / job_id / "uploads" / "export0.zip").write_bytes(export.read_bytes())
+    assert client.post(f"/api/uploads/{job_id}/done").status_code == 200
+    for _ in range(100):
+        job = client.get(f"/api/analyses/{job_id}").json()
+        if job["state"] != "importing":
+            break
+        time.sleep(0.1)
+    assert job["state"] == "uploaded" and job["summary"]["messages"] > 0

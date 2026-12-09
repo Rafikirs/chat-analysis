@@ -166,7 +166,7 @@ The settings that matter, and why:
 | `--use-http2` | Without it, Cloud Run refuses uploads larger than 32 MB (a WhatsApp export with media is larger) |
 | Cloud Storage volume on `/data` | Cloud Run's own disk is wiped when the instance stops; uploads and reports must survive |
 | Secret Manager for the 3 secrets | Keys and codes never appear in the image, the repository or the deploy command |
-| `MAX_UPLOAD_MB=2048`, `--cpu 2 --memory 8Gi` | Cloud Run keeps uploads in memory while they arrive. A WhatsApp export with media easily reaches 1 to 2 GB |
+| `MAX_UPLOAD_MB=2048`, `--cpu 2 --memory 8Gi` | A WhatsApp export with media easily reaches 1 to 2 GB. Without `UPLOAD_BUCKET` (below), Cloud Run keeps uploads in memory while they arrive |
 
 If an instance is stopped while an analysis is running (nobody has the page open), the analysis resumes the next time someone opens the site, without paying twice for finished steps.
 
@@ -196,6 +196,33 @@ gcloud run deploy chat-analysis --source . --region europe-west1 --allow-unauthe
 ```
 
 The last command prints the public address (`https://chat-analysis-….run.app`). To change a code, create a new version of the `access-codes` secret and deploy again. Before opening the site to anyone, set a budget alert (Billing, Budgets & alerts) and a spending cap on the Gemini key (aistudio.google.com/spend).
+
+### Direct uploads and a short address (Firebase Hosting)
+
+Firebase Hosting gives the site a free address such as `https://NAME.web.app` and forwards every request to Cloud Run (`firebase.json`). It refuses requests larger than 32 MB, so with `UPLOAD_BUCKET` set the browser sends the export straight to the Cloud Storage bucket through a temporary signed link (`/api/uploads/new`, then `/api/uploads/{id}/done`); the file appears on the `/data` volume and is read from there. Firebase Hosting only passes the cookie named `__session` to Cloud Run, which is why the session cookie has that name.
+
+From Cloud Shell, in the `chat-analysis` folder (replace `NAME` with the address you want; it must be free worldwide):
+
+```bash
+PROJECT=$(gcloud config get-value project)
+BUCKET=YOUR-BUCKET
+SA=$(gcloud projects describe $PROJECT --format='value(projectNumber)')-compute@developer.gserviceaccount.com
+
+# the service signs upload links with its own identity, and the browser may write to the bucket
+gcloud services enable iamcredentials.googleapis.com firebasehosting.googleapis.com
+gcloud iam service-accounts add-iam-policy-binding $SA --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+gcloud storage buckets update gs://$BUCKET --cors-file=deploy/cors.json
+gcloud run deploy chat-analysis --source . --region europe-west1 --update-env-vars UPLOAD_BUCKET=$BUCKET
+
+# Firebase Hosting in front of Cloud Run
+firebase login --no-localhost
+firebase projects:addfirebase $PROJECT
+firebase hosting:sites:create NAME --project $PROJECT
+firebase target:apply hosting main NAME --project $PROJECT
+firebase deploy --only hosting --project $PROJECT
+```
+
+The site is then at `https://NAME.web.app`. After a later code change, `gcloud run deploy …` is enough: Firebase keeps forwarding to the new version.
 
 ## Testing with no key and no cost
 

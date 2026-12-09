@@ -21,11 +21,13 @@ import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from chat_analysis import metrics, pipeline
@@ -38,7 +40,7 @@ load_env(ROOT / ".env")
 
 PLACEHOLDER_CODES = {"", "change-me"}
 STANCES = {"descriptive", "nuanced", "blunt"}
-COOKIE = "ca_session"
+COOKIE = "__session"  # Firebase Hosting forwards only this cookie name to Cloud Run
 
 
 def _int_env(name: str, default: int) -> int:
@@ -78,6 +80,9 @@ RETENTION_DAYS = _int_env("RETENTION_DAYS", 7)
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 FAKE = os.environ.get("CHAT_ANALYSIS_FAKE_LLM") == "1"
 JOBS = DATA / "jobs"
+# When set, the browser sends the export straight to this Cloud Storage bucket (mounted on DATA_DIR) through a
+# temporary signed link: no size limit from Cloud Run or Firebase Hosting (32 MB), and no upload held in memory.
+UPLOAD_BUCKET = os.environ.get("UPLOAD_BUCKET", "")
 JOBS.mkdir(parents=True, exist_ok=True)
 
 
@@ -218,6 +223,80 @@ def _conf(job: dict) -> dict:
     return conf
 
 
+class NewUpload(BaseModel):
+    names: list[str]
+    sizes: list[int]
+
+
+def _signed_put_url(key: str, size: int) -> str:
+    """Temporary link (2 h) that lets the browser write one object of exactly `size` bytes into the bucket."""
+    import google.auth
+    from google.auth.transport.requests import Request as AuthRequest
+    from google.cloud import storage
+
+    credentials, _ = google.auth.default()
+    credentials.refresh(AuthRequest())  # Cloud Run's identity signs through the IAM API (no key file)
+    blob = storage.Client(credentials=credentials).bucket(UPLOAD_BUCKET).blob(key)
+    return blob.generate_signed_url(
+        version="v4", expiration=timedelta(hours=2), method="PUT", content_type="application/octet-stream",
+        headers={"x-goog-content-length-range": f"{size},{size}"},
+        service_account_email=credentials.service_account_email, access_token=credentials.token)
+
+
+def _new_job(request: Request, names: list[str]) -> tuple[str, Path, list[Path]]:
+    who = _require(request)
+    if _remaining(who) == 0:
+        raise HTTPException(403, "You have used all your analyses.")
+    if not names or not all((n or "").lower().endswith((".zip", ".txt")) for n in names):
+        raise HTTPException(400, "Please send the .zip file exported from WhatsApp.")
+    _cleanup()
+    job_id = secrets.token_urlsafe(16)
+    d = JOBS / job_id
+    (d / "uploads").mkdir(parents=True)
+    targets = [d / "uploads" / f"export{i}{Path(n).suffix.lower()}" for i, n in enumerate(names)]
+    return job_id, d, targets
+
+
+@app.post("/api/uploads/new")
+def new_upload(request: Request, body: NewUpload):
+    """Step 1 of a direct upload: returns one signed link per file. Without a bucket, the page falls back
+    to sending the file to /api/uploads."""
+    if not UPLOAD_BUCKET:
+        _require(request)
+        return {"id": None, "uploads": None}
+    if len(body.names) != len(body.sizes) or sum(body.sizes) > MAX_UPLOAD:
+        raise HTTPException(413, f"File too large (maximum {MAX_UPLOAD // 1024 // 1024} MB).")
+    job_id, d, targets = _new_job(request, body.names)
+    uploads = [{"url": _signed_put_url(t.relative_to(DATA).as_posix(), size),
+                "headers": {"Content-Type": "application/octet-stream",
+                            "x-goog-content-length-range": f"{size},{size}"}}
+               for t, size in zip(targets, body.sizes)]
+    _write(d, {"id": job_id, "owner": _require(request), "state": "uploading", "step": None, "created": time.time(),
+               "names": body.names, "files": [t.name for t in targets], "sizes": body.sizes})
+    return {"id": job_id, "uploads": uploads}
+
+
+@app.post("/api/uploads/{job_id}/done")
+def upload_done(request: Request, job_id: str):
+    """Step 2 of a direct upload: the browser has written every file; read them in the background."""
+    d, job = _own(request, job_id)
+    if job["state"] != "uploading":
+        return {"id": job_id}
+    _update(d, state="importing")
+    importer.submit(_import, job_id)
+    return {"id": job_id}
+
+
+def _wait_for_uploads(d: Path, job: dict) -> list[Path]:
+    """Files written to the bucket can take a moment to show up on the mounted volume."""
+    paths = [d / "uploads" / name for name in job["files"]]
+    for _ in range(60):
+        if all(p.exists() and p.stat().st_size == size for p, size in zip(paths, job["sizes"])):
+            return paths
+        time.sleep(2)
+    raise ValueError("uploaded files not found")
+
+
 @app.post("/api/uploads")
 def upload(request: Request, files: list[UploadFile] = File(...)):
     """Saves the export(s) and returns at once; the summary is ready a little later (/api/analyses/{id})."""
@@ -257,8 +336,9 @@ def _import(job_id: str) -> None:
     """Reads the uploaded export(s) (free), then stores a summary so the person can decide to pay."""
     d = JOBS / job_id
     try:
-        conf = _conf(_read(d))
-        paths = sorted((d / "uploads").iterdir())
+        job = _read(d)
+        conf = _conf(job)
+        paths = _wait_for_uploads(d, job) if job.get("files") else sorted((d / "uploads").iterdir())
         messages = import_exports(paths, d / "out" / "work", conf)
         if not messages:
             raise ValueError("no message recognised")

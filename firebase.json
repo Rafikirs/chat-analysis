@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "target": "main",
+    "public": "firebase-public",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      { "source": "**", "run": { "serviceId": "chat-analysis", "region": "europe-west1" } }
+    ]
+  }
+}
