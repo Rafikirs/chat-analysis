@@ -453,6 +453,39 @@ def resume_interrupted() -> None:
             importer.submit(_import, d.name)
 
 
+# ---------- search engines ----------
+
+PUBLIC_PAGES = ["/", "/export.html"]
+
+
+def _origin(request: Request) -> str:
+    """Public address as the visitor sees it (Firebase Hosting passes the original host along)."""
+    host = request.headers.get("x-forwarded-host") or request.url.netloc
+    return f"https://{host.split(',')[0].strip()}"
+
+
+@app.middleware("http")
+async def hide_run_app_address(request: Request, call_next):
+    """The site has a short public address: keep the long Cloud Run one out of search results."""
+    response = await call_next(request)
+    if (request.headers.get("x-forwarded-host") or request.url.hostname or "").endswith(".run.app"):
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots(request: Request):
+    return Response(f"User-agent: *\nDisallow: /api/\nSitemap: {_origin(request)}/sitemap.xml\n", media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap(request: Request):
+    urls = "".join(f"<url><loc>{_origin(request)}{p}</loc></url>" for p in PUBLIC_PAGES)
+    return Response('<?xml version="1.0" encoding="UTF-8"?>'
+                    f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+                    media_type="application/xml")
+
+
 @app.exception_handler(StarletteHTTPException)
 def http_error(_: Request, exc: StarletteHTTPException):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code)

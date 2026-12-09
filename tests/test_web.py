@@ -137,3 +137,14 @@ def test_direct_upload_to_the_bucket(client, tmp_path, monkeypatch):
             break
         time.sleep(0.1)
     assert job["state"] == "uploaded" and job["summary"]["messages"] > 0
+
+
+def test_search_engines(client):
+    r = client.get("/robots.txt", headers={"x-forwarded-host": "chat-analysis.web.app"})
+    assert "Sitemap: https://chat-analysis.web.app/sitemap.xml" in r.text and "Disallow: /api/" in r.text
+    sm = client.get("/sitemap.xml", headers={"x-forwarded-host": "chat-analysis.web.app"}).text
+    assert "<loc>https://chat-analysis.web.app/</loc>" in sm and "export.html" in sm and "upload" not in sm
+    assert client.get("/", headers={"host": "chat-analysis-1.europe-west1.run.app"}).headers.get("x-robots-tag") == "noindex"
+    assert "x-robots-tag" not in client.get("/", headers={"x-forwarded-host": "chat-analysis.web.app"}).headers
+    assert 'name="description"' in client.get("/").text
+    assert 'content="noindex"' in client.get("/upload.html").text
